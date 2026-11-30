@@ -7,8 +7,37 @@ from pathlib import Path
 import pytest
 
 from function_complexity import run_most_complex_function
+from kotlin_lizard import analyze_functions
 from logger import Logger
 from tests.unit.kotlin_complexity_fixtures import MAIN_ACTIVITY
+
+PHP_CLASS_WITH_ADJACENT_METHODS = '''<?php
+class FolderCheck
+{
+    public function compare(array $a, array $b): array
+    {
+        $out = [];
+        foreach ($a as $k => $v) {
+            if (!isset($b[$k])) {
+                $out[] = "missing {$k}";
+            } elseif ($b[$k] !== $v) {
+                $out[] = "changed {$this->label($k)}";
+            }
+        }
+        return $out;
+    }
+
+    private function label(string $k): string
+    {
+        return $k === '' ? 'root' : $k;
+    }
+
+    private function count(array $a): int
+    {
+        return count($a);
+    }
+}
+'''
 
 LANGUAGE_SAMPLES = [
     pytest.param(
@@ -112,6 +141,19 @@ LANGUAGE_SAMPLES = [
         id="kotlin",
     ),
 ]
+
+
+def test_php_class_methods_keep_their_own_spans() -> None:
+    functions = analyze_functions("FolderCheck.php", PHP_CLASS_WITH_ADJACENT_METHODS)
+
+    assert [
+        (function.name, function.start_line, function.end_line, function.cyclomatic_complexity)
+        for function in functions
+    ] == [
+        ("FolderCheck::compare", 4, 15, 4),
+        ("FolderCheck::label", 17, 20, 2),
+        ("FolderCheck::count", 22, 25, 1),
+    ]
 
 
 @pytest.mark.parametrize(
