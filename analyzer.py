@@ -4,6 +4,7 @@ Main code analyzer
 
 from dataclasses import dataclass
 from pathlib import Path
+from time import perf_counter
 
 from analyzer_registry import get_analyzers_for_language
 from analyzer_support import discovery_exclude_patterns, resolve_log_level
@@ -34,6 +35,14 @@ CONTRACT_DEFAULT_ANALYZERS = frozenset({'contract_enums'})
 
 
 @dataclass(frozen=True)
+class ChangedAnalysisTimings:
+    """Timings for changed-file selection performed before CodeAnalyzer starts."""
+
+    changed_file_selection_seconds: float
+    candidate_discovery_seconds: float
+
+
+@dataclass(frozen=True)
 class AnalyzerConfig:
     languages: str | list[str]
     path: str
@@ -43,6 +52,8 @@ class AnalyzerConfig:
     max_errors: int | None = None
     filter_files: set[str] | None = None
     filter_mode: str | None = None
+    discovered_files: list[Path] | None = None
+    changed_analysis_timings: ChangedAnalysisTimings | None = None
     logger: Logger | None = None
     only_analyzers: set[str] | None = None
 
@@ -76,6 +87,8 @@ class CodeAnalyzer:
             {p.replace('\\', '/') for p in cfg.filter_files} if cfg.filter_files else None
         )
         self.filter_mode = cfg.filter_mode
+        self.discovered_files = cfg.discovered_files
+        self.changed_analysis_timings = cfg.changed_analysis_timings
         self.logger = cfg.logger or Logger()
         self._enabled_analyzers = self._get_enabled_analyzers()
         self.only_analyzers = cfg.only_analyzers
@@ -138,11 +151,14 @@ class CodeAnalyzer:
 
     def analyze(self):
         """Run the analysis"""
-        # Discover files (single pass for all languages)
+        # Reuse the CLI's candidate set for --only-changed instead of walking the tree again.
         self.logger.info("\nDiscovering files...")
-        exclude_patterns = discovery_exclude_patterns(self.config, self.languages)
-        discovery = FileDiscovery(self.languages, self.path, exclude_patterns)
-        self.files = discovery.discover()
+        if self.discovered_files is None:
+            exclude_patterns = discovery_exclude_patterns(self.config, self.languages)
+            discovery = FileDiscovery(self.languages, self.path, exclude_patterns)
+            self.files = discovery.discover()
+        else:
+            self.files = self.discovered_files
         self.logger.info(f"Found {len(self.files)} file(s)")
 
         if not self.files:
@@ -152,6 +168,8 @@ class CodeAnalyzer:
         # INVARIANT: self.files is non-empty beyond this point.
         # Project-wide analyzers receive self.files[0] as a dummy argument
         # (they ignore it and analyze the entire base_path instead).
+
+        project_checks_started = perf_counter()
 
         # Run PMD duplicates check (once per language that has it registered)
         if self._should_run('pmd_duplicates'):
@@ -188,6 +206,9 @@ class CodeAnalyzer:
                 rule = RuleClass(self._make_ctx(rule_config))
                 self._run_and_record(rule, self.files[0])
 
+        project_checks_seconds = perf_counter() - project_checks_started
+        per_file_checks_started = perf_counter()
+
         # Run per-file rules on each file (skip files not in filter, if set)
         for file_path in self.files:
             if self.filter_files is not None:
@@ -196,8 +217,38 @@ class CodeAnalyzer:
                     continue
             self._check_file(file_path)
 
+        per_file_checks_seconds = perf_counter() - per_file_checks_started
+
         # Filter project-wide tool violations to the requested file set
+        baseline_started = perf_counter()
         self.exception_baseline_lifecycle.finish(self.results, self.filter_files, self.violations)
+        baseline_seconds = perf_counter() - baseline_started
+        if self.changed_analysis_timings is not None:
+            self._log_changed_analysis_timings(
+                project_checks_seconds,
+                per_file_checks_seconds,
+                baseline_seconds,
+            )
+
+    def _log_changed_analysis_timings(
+        self,
+        project_checks_seconds: float,
+        per_file_checks_seconds: float,
+        baseline_seconds: float,
+    ) -> None:
+        """Report timings only when the CLI requested an uncached full changed-file run."""
+        timings = self.changed_analysis_timings
+        if timings is None:
+            return
+        stages = (
+            ("Changed-file selection", timings.changed_file_selection_seconds),
+            ("Candidate discovery", timings.candidate_discovery_seconds),
+            ("Project-wide checks", project_checks_seconds),
+            ("Per-file checks", per_file_checks_seconds),
+            ("Exception-baseline finalization", baseline_seconds),
+        )
+        for name, elapsed_seconds in stages:
+            self.logger.info(f"Stage timing: {name}: {elapsed_seconds:.3f}s")
 
     def get_analyzed_file_paths(self) -> list[str]:
         """Get relative paths of all analyzed files."""

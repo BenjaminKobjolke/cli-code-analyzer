@@ -2,11 +2,23 @@
 
 import sys
 from pathlib import Path
+from time import perf_counter
 
 from analyzer_support import discovery_exclude_patterns
 from cli_support import clean_report_files, resolve_reporter_log_level
 from config import Config
 from file_discovery import FileDiscovery, matches_exclude_pattern
+
+
+def _should_report_changed_analysis_timings(
+    *,
+    only_changed: bool,
+    output_format: str,
+    only_analyzers: set[str] | None,
+    cache_hit: bool,
+) -> bool:
+    """Keep timing text out of partial, cached, and JSON analysis runs."""
+    return only_changed and output_format != 'json' and only_analyzers is None and not cache_hit
 
 
 def run_analysis(args, languages, logger, only_analyzers):
@@ -24,6 +36,8 @@ def run_analysis(args, languages, logger, only_analyzers):
     base_path_resolved = Path(args.path).resolve()
 
     discovered_files: list[Path] | None = None
+    changed_file_selection_seconds = 0.0
+    candidate_discovery_seconds = 0.0
 
     if args.file:
         filter_files = {to_relative_posix(args.file, base_path_resolved)}
@@ -52,9 +66,12 @@ def run_analysis(args, languages, logger, only_analyzers):
             sys.exit(1)
 
         # Reuse FileDiscovery for extension + exclusion filtering.
+        discovery_started = perf_counter()
         discovered_files = discovery.discover()
-        discovered_set = {p.resolve() for p in discovered_files}
+        candidate_discovery_seconds = perf_counter() - discovery_started
 
+        matching_started = perf_counter()
+        discovered_set = {p.resolve() for p in discovered_files}
         matching = changed & discovered_set
         if not matching:
             # Bypass logger (quiet mode swallows info) — user needs to see this.
@@ -62,6 +79,7 @@ def run_analysis(args, languages, logger, only_analyzers):
             sys.exit(0)
 
         filter_files = {to_relative_posix(p, base_path_resolved) for p in matching}
+        changed_file_selection_seconds = perf_counter() - matching_started
         filter_mode = "only_changed"
 
     cli_max_provided = '-m' in sys.argv or '--maxamountoferrors' in sys.argv
@@ -73,7 +91,7 @@ def run_analysis(args, languages, logger, only_analyzers):
         elif filter_files is not None:
             args.maxamountoferrors = 5
 
-    from analyzer import AnalyzerConfig, CodeAnalyzer
+    from analyzer import AnalyzerConfig, ChangedAnalysisTimings, CodeAnalyzer
     from models import LogLevel, OutputLevel
     from report_config import ReportConfig
     from reporter import Reporter
@@ -133,6 +151,7 @@ def run_analysis(args, languages, logger, only_analyzers):
             cli_log_level=cli_log_level,
             max_errors=args.maxamountoferrors,
             filter_files=filter_files,
+            discovered_files=discovered_files if args.only_changed else None,
             logger=logger,
         ))
         analyzer.analyze()
@@ -168,6 +187,12 @@ def run_analysis(args, languages, logger, only_analyzers):
     # Filter with cache: try cache first (covers --file and --only-changed)
     has_filter_and_cache = bool(filter_files) and bool(cache)
     can_use_violation_cache = has_filter_and_cache and cache_is_valid()
+    report_stage_timings = _should_report_changed_analysis_timings(
+        only_changed=args.only_changed,
+        output_format=args.format,
+        only_analyzers=only_analyzers,
+        cache_hit=can_use_violation_cache,
+    )
     if can_use_violation_cache:
         # Stderr stays visible in quiet and JSON modes without polluting JSON stdout.
         print(CACHE_HIT_MESSAGE, file=sys.stderr)
@@ -229,6 +254,15 @@ def run_analysis(args, languages, logger, only_analyzers):
                 max_errors=args.maxamountoferrors,
                 filter_files=filter_files,
                 filter_mode=filter_mode,
+                discovered_files=discovered_files if args.only_changed else None,
+                changed_analysis_timings=(
+                    ChangedAnalysisTimings(
+                        changed_file_selection_seconds=changed_file_selection_seconds,
+                        candidate_discovery_seconds=candidate_discovery_seconds,
+                    )
+                    if report_stage_timings
+                    else None
+                ),
                 logger=logger,
                 only_analyzers=only_analyzers,
             ))

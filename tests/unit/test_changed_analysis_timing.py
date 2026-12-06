@@ -1,0 +1,95 @@
+"""Focused coverage for the uncached --only-changed analysis path."""
+
+import io
+from argparse import Namespace
+from pathlib import Path
+
+import pytest
+
+import cli_analysis
+from file_discovery import FileDiscovery
+from logger import Logger
+
+
+def _args(path: Path, *, only_changed: bool = True, output_format: str = "text") -> Namespace:
+    rules_file = path / "rules.json"
+    rules_file.write_text("{}", encoding="utf-8")
+    return Namespace(
+        rules=str(rules_file),
+        path=str(path),
+        file=None,
+        only_changed=only_changed,
+        output=None,
+        cache_max_age=60,
+        build_cache=False,
+        maxamountoferrors=5,
+        verbosity="minimal",
+        loglevel="all",
+        format=output_format,
+        fail_on_findings=False,
+        fail_on_warnings=False,
+        list_files=False,
+    )
+
+
+def _run_analysis(monkeypatch, tmp_path: Path, *, only_changed: bool = True, output_format: str = "text") -> str:
+    source = tmp_path / "src" / "Changed.kt"
+    source.parent.mkdir()
+    source.write_text("fun changed() = 1\n", encoding="utf-8")
+
+    import git_changes
+
+    monkeypatch.setattr(git_changes, "find_repo_root", lambda _path: tmp_path)
+    monkeypatch.setattr(git_changes, "get_changed_files", lambda _root, _base: {source.resolve()})
+
+    discover_calls = 0
+    original_discover = FileDiscovery.discover
+
+    def count_discover(discovery):
+        nonlocal discover_calls
+        discover_calls += 1
+        return original_discover(discovery)
+
+    monkeypatch.setattr(FileDiscovery, "discover", count_discover)
+    stream = io.StringIO()
+    with pytest.raises(SystemExit) as result:
+        cli_analysis.run_analysis(
+            _args(tmp_path, only_changed=only_changed, output_format=output_format),
+            ["kotlin"],
+            Logger(quiet=output_format == "json", stream=stream),
+            None,
+        )
+
+    assert result.value.code == 0
+    assert discover_calls == 1
+    return stream.getvalue()
+
+
+def test_only_changed_reuses_candidate_discovery_and_reports_stage_timings(monkeypatch, tmp_path):
+    output = _run_analysis(monkeypatch, tmp_path)
+
+    assert "Changed-file selection:" in output
+    assert "Candidate discovery:" in output
+    assert "Project-wide checks:" in output
+    assert "Per-file checks:" in output
+    assert "Exception-baseline finalization:" in output
+
+
+@pytest.mark.parametrize(
+    ("only_changed", "output_format", "only_analyzers", "cache_hit"),
+    [
+        (False, "text", None, False),
+        (True, "json", None, False),
+        (True, "text", {"max_lines_per_file"}, False),
+        (True, "text", None, True),
+    ],
+)
+def test_stage_timings_are_limited_to_uncached_full_text_only_changed_runs(
+    only_changed, output_format, only_analyzers, cache_hit
+):
+    assert not cli_analysis._should_report_changed_analysis_timings(
+        only_changed=only_changed,
+        output_format=output_format,
+        only_analyzers=only_analyzers,
+        cache_hit=cache_hit,
+    )
