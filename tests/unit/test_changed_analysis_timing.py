@@ -75,6 +75,56 @@ def test_only_changed_reuses_candidate_discovery_and_reports_stage_timings(monke
     assert "Exception-baseline finalization:" in output
 
 
+def _run_changed_analysis_selection(monkeypatch, tmp_path: Path, *, repo_root: Path | None, changed_files=None):
+    import git_changes
+
+    monkeypatch.setattr(git_changes, "find_repo_root", lambda _path: repo_root)
+    if changed_files is not None:
+        monkeypatch.setattr(git_changes, "get_changed_files", lambda _root, _base: changed_files)
+
+    with pytest.raises(SystemExit) as result:
+        cli_analysis.run_analysis(
+            _args(tmp_path),
+            ["python"],
+            Logger(quiet=True),
+            None,
+        )
+    return result.value.code
+
+
+def test_only_changed_with_no_matching_files_keeps_existing_message(monkeypatch, tmp_path, capsys):
+    assert _run_changed_analysis_selection(
+        monkeypatch,
+        tmp_path,
+        repo_root=tmp_path,
+        changed_files=set(),
+    ) == 0
+
+    assert capsys.readouterr().err == f"No changed files for language(s) python under {tmp_path}\n"
+
+
+def test_only_changed_without_git_repo_keeps_existing_error(monkeypatch, tmp_path, capsys):
+    assert _run_changed_analysis_selection(monkeypatch, tmp_path, repo_root=None) == 1
+
+    assert capsys.readouterr().err == (
+        f"Error: --only-changed requires a git repo; '{tmp_path}' is not inside one\n"
+    )
+
+
+def test_only_changed_git_error_keeps_existing_error(monkeypatch, tmp_path, capsys):
+    import git_changes
+
+    def fail_get_changed_files(_root, _base):
+        raise git_changes.GitNotAvailableError("git diff failed: denied")
+
+    monkeypatch.setattr(git_changes, "find_repo_root", lambda _path: tmp_path)
+    monkeypatch.setattr(git_changes, "get_changed_files", fail_get_changed_files)
+
+    assert _run_changed_analysis_selection(monkeypatch, tmp_path, repo_root=tmp_path) == 1
+
+    assert capsys.readouterr().err == "Error: git diff failed: denied\n"
+
+
 @pytest.mark.parametrize(
     ("only_changed", "output_format", "only_analyzers", "cache_hit"),
     [

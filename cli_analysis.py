@@ -2,9 +2,9 @@
 
 import sys
 from pathlib import Path
-from time import perf_counter
 
 from analyzer_support import discovery_exclude_patterns
+from changed_file_selection import select_changed_files
 from cli_support import clean_report_files, resolve_reporter_log_level
 from config import Config
 from file_discovery import FileDiscovery, matches_exclude_pattern
@@ -48,38 +48,11 @@ def run_analysis(args, languages, logger, only_analyzers):
             sys.exit(0)
 
     if args.only_changed:
-        from git_changes import (
-            GitNotAvailableError,
-            changed_since_from_env,
-            find_repo_root,
-            get_changed_files,
-        )
-
-        repo_root = find_repo_root(base_path_resolved)
-        if repo_root is None:
-            print(f"Error: --only-changed requires a git repo; '{args.path}' is not inside one", file=sys.stderr)
-            sys.exit(1)
-        try:
-            changed = get_changed_files(repo_root, changed_since_from_env())
-        except GitNotAvailableError as e:
-            print(f"Error: {e}", file=sys.stderr)
-            sys.exit(1)
-
-        # Reuse FileDiscovery for extension + exclusion filtering.
-        discovery_started = perf_counter()
-        discovered_files = discovery.discover()
-        candidate_discovery_seconds = perf_counter() - discovery_started
-
-        matching_started = perf_counter()
-        discovered_set = {p.resolve() for p in discovered_files}
-        matching = changed & discovered_set
-        if not matching:
-            # Bypass logger (quiet mode swallows info) — user needs to see this.
-            print(f"No changed files for language(s) {', '.join(languages)} under {args.path}", file=sys.stderr)
-            sys.exit(0)
-
-        filter_files = {to_relative_posix(p, base_path_resolved) for p in matching}
-        changed_file_selection_seconds = perf_counter() - matching_started
+        selection = select_changed_files(args.path, languages, discovery)
+        filter_files = selection.filter_files
+        discovered_files = selection.discovered_files
+        changed_file_selection_seconds = selection.changed_file_selection_seconds
+        candidate_discovery_seconds = selection.candidate_discovery_seconds
         filter_mode = "only_changed"
 
     cli_max_provided = '-m' in sys.argv or '--maxamountoferrors' in sys.argv
