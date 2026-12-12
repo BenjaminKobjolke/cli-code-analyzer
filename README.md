@@ -60,7 +60,7 @@ git clone https://github.com/BenjaminKobjolke/cli-code-analyzer.git
 cd cli-code-analyzer
 ```
 
-2. Install Python dependencies (Python 3.10+ required):
+2. Install Python dependencies (Python 3.11+ required):
 ```bash
 # On Windows
 install.bat
@@ -68,6 +68,7 @@ install.bat
 # On Linux/Mac
 pip install -r requirements.txt
 ```
+The Windows installer checks the Python selected on `PATH` before creating the virtual environment and stops with instructions if it is older than 3.11 or cannot run the check.
 
 3. Activate the virtual environment (required before each use):
 ```bash
