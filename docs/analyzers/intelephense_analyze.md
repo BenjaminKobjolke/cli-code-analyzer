@@ -16,7 +16,7 @@ PHP only.
 npm install -g intelephense
 ```
 
-**Note:** This analyzer also requires the `intelephense-mpc-windows` project to be present as a sibling directory to `cli-code-analyzer`.
+The helper package is installed from the Git repository listed in `requirements.txt`. After upgrading it, reinstall the analyzer requirements in the consuming cli-code-analyzer checkout.
 
 ## Configuration
 
@@ -26,6 +26,7 @@ npm install -g intelephense
     "enabled": true,
     "min_severity": "warning",
     "timeout": 5,
+    "include_paths": [],
     "exclude_patterns": [
       "vendor/**",
       "node_modules/**",
@@ -43,6 +44,7 @@ npm install -g intelephense
 | `enabled` | boolean | false | Enable/disable this analyzer |
 | `min_severity` | string | "warning" | Minimum severity to report ("error", "warning", "info", "hint") |
 | `timeout` | number | 5 | Seconds to wait for diagnostics after indexing |
+| `include_paths` | array | `[]` | Extra directories indexed for symbols only, relative to `--path` or absolute; never reported |
 | `exclude_patterns` | array | [] | Glob patterns to exclude from analysis |
 | `ignore_unused_underscore` | boolean | true | Filter out unused `$_xxx` variable hints |
 
@@ -94,15 +96,21 @@ python main.py --language php --path ./src --rules rules.json --output ./reports
 
 # Filter by log level (errors only)
 python main.py --language php --path ./src --rules rules.json --verbosity error
+
+# Resolve parent Composer source and vendor symbols while analyzing this content root
+python main.py --language php --path . --rules rules.json
 ```
+
+For the content example above, configure `"include_paths": ["../src", "../vendor"]`. Install the helper update in the cli-code-analyzer checkout with `venv\\Scripts\\pip install --upgrade --force-reinstall -r requirements.txt`.
 
 ## Notes
 
 - Intelephense executes once per analysis run (project-wide, not per-file)
 - The analyzer starts an LSP server, indexes all PHP files, then collects diagnostics
 - Under `--only-changed` or `--file`, it still indexes the whole project but reports diagnostics only for the selected files. It is skipped when no selected PHP file is outside `exclude_patterns`.
+- `include_paths` entries are directories indexed for symbol resolution only. Invalid entries fail the rule. `--only-changed`, `--file` and `exclude_patterns` remain relative to `--path`.
 - The `timeout` setting controls how long to wait for the LSP to process all files
-- For large projects, you may need to increase the timeout value
+- For large projects or larger include folders, you may need to increase the timeout value
 - The `ignore_unused_underscore` option filters hints about intentionally unused variables (e.g., `$_response`)
 - Findings in the analyzer-generated `.php-cs-fixer.dist.php` are always skipped; no `exclude_patterns` entry is needed
 - Can be used alongside PHPStan for complementary static analysis coverage

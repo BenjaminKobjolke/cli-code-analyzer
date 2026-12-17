@@ -160,6 +160,7 @@ still work.
 |--------|-------------|---------|
 | `min_severity` | Minimum severity to report ("error", "warning", "info", "hint") | `warning` |
 | `timeout` | Seconds to wait for diagnostics after indexing | `5` |
+| `include_paths` | Extra directories indexed for symbols only, relative to `--path` or absolute; never reported | `[]` |
 | `exclude_patterns` | Glob patterns to exclude from analysis | `[]` |
 | `ignore_unused_underscore` | Filter out unused `$_xxx` variable hints | `true` |
 
@@ -180,7 +181,9 @@ Intelephense must be installed globally:
 npm install -g intelephense
 ```
 
-The `intelephense-mpc-windows` project must be present as a sibling directory to `cli-code-analyzer`.
+Install or update the helper package in the cli-code-analyzer checkout with `venv\\Scripts\\pip install --upgrade --force-reinstall -r requirements.txt`.
+
+For a content checkout analyzed with `--path .`, configure `"include_paths": ["../src", "../vendor"]`. These directories provide symbols but are not report targets; changed-file and single-file paths remain relative to `--path`.
 
 ## PHP-CS-Fixer Configuration
 
@@ -351,8 +354,8 @@ If you get a PMD path error:
 
 If you get an Intelephense import error:
 1. Install Intelephense globally: `npm install -g intelephense`
-2. Ensure the `intelephense-mpc-windows` project is present as a sibling directory
-3. For large projects, increase the `timeout` value in your configuration
+2. Install or update the helper package from the cli-code-analyzer checkout with `venv\\Scripts\\pip install --upgrade --force-reinstall -r requirements.txt`
+3. For large projects or include folders, increase the `timeout` value in your configuration
 
 ### Exclusions not working
 
