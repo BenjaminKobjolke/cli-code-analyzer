@@ -2,7 +2,16 @@
 
 import re
 import tempfile
+from functools import cache
 from pathlib import Path
+from urllib.parse import quote
+
+from packaging.utils import (
+    canonicalize_name,
+    parse_sdist_filename,
+    parse_wheel_filename,
+)
+from packaging.version import Version
 
 from dependency_audit.command import AuditToolError, parse_json, resolve_tool, run_tool
 from dependency_audit.models import (
@@ -12,6 +21,12 @@ from dependency_audit.models import (
     OutdatedPackage,
     StackError,
 )
+from dependency_audit.release_check import (
+    decide_release,
+    fetch_json,
+    with_release_evidence,
+)
+from dependency_audit.version_ranges import osv_range
 
 LOCK_FILE = "uv.lock"
 ECOSYSTEM = Ecosystem.PYTHON
@@ -59,6 +74,32 @@ def audit(checkout: Path, report: AuditReport) -> None:
                                "--disable-pip", "--format", "json", "--progress-spinner", "off"],
                               checkout, accepted=(0, 1))
             report.advisories.extend(parse_pip_audit(output))
+            advisories = report.advisories[:]
+
+            @cache
+            def release(package: str, installed: str, advisory_id: str):
+                query = fetch_json("https://api.osv.dev/v1/query", {"package": {"name": package, "ecosystem": "PyPI"}, "version": installed})
+                if not isinstance(query, dict) or query.get("next_page_token"):
+                    raise AuditToolError("OSV query returned invalid or incomplete data")
+                records = [item for item in query.get("vulns", []) if advisory_id == item.get("id") or advisory_id in item.get("aliases", [])]
+                if not records:
+                    raise AuditToolError(f"OSV has no matching record for {advisory_id}")
+                ranges = [osv_range(item.get("affected", []), package, lambda value: Version(value)) for item in records]
+                index = fetch_json(f"https://pypi.org/simple/{quote(canonicalize_name(package), safe='')}/", accept="application/vnd.pypi.simple.v1+json")
+                published = {}
+                for item in index.get("files", []):
+                    if item.get("yanked"):
+                        continue
+                    name = item.get("filename", "")
+                    try:
+                        version = parse_wheel_filename(name)[1] if name.endswith(".whl") else parse_sdist_filename(name)[1]
+                    except (ValueError, TypeError):
+                        continue
+                    if not version.is_prerelease and not version.is_devrelease:
+                        published[str(version)] = version
+                return decide_release(Version(installed), published, ranges)
+
+            report.advisories = with_release_evidence(advisories, lambda item: release(item.package, item.installed or "", item.id))
     except (AuditToolError, KeyError, ValueError) as error:
         report.errors.append(StackError(ECOSYSTEM, str(error)))
     try:

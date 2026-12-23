@@ -168,6 +168,17 @@ Output:
 
 ## Dependency Security Audit
 
+Each advisory also includes `release_status` (`available`, `unreleased`, or `unknown`),
+`available_version`, and `release_reason`. `available` names a published stable version
+shown unaffected by that advisory; `unreleased` means no newer unaffected stable version
+was found; `unknown` means the evidence was incomplete or a check failed. The existing
+`fixed` and direct-dependency `outdated` fields do not prove that a safe release is available.
+Evidence is per advisory and uses public registries only. The audit contacts `api.osv.dev`,
+`pypi.org`, `repo.packagist.org`, and `pub.dev`, sending package names and, for OSV, installed
+versions. Release checks have a 45-second per-ecosystem limit. Failed release checks remain
+visible as `unknown` and do not add entries to `errors`. Dart also reports affected packages
+that are already on their latest version.
+
 Run the standalone audit against a checkout:
 
 ```bash

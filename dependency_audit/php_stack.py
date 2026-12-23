@@ -1,6 +1,8 @@
 """PHP dependency auditing through Composer's lock-aware commands."""
 
+from functools import cache
 from pathlib import Path
+from urllib.parse import quote
 
 from dependency_audit.command import (
     AuditToolError,
@@ -16,6 +18,12 @@ from dependency_audit.models import (
     OutdatedPackage,
     StackError,
 )
+from dependency_audit.release_check import (
+    decide_release,
+    fetch_json,
+    with_release_evidence,
+)
+from dependency_audit.version_ranges import composer_range, parse_composer_version
 
 LOCK_FILE = "composer.lock"
 ECOSYSTEM = Ecosystem.PHP
@@ -70,7 +78,27 @@ def audit(checkout: Path, report: AuditReport) -> None:
             accepted=tuple(range(256)),
         )
         if result.returncode != 0 or result.stdout.strip():
-            report.advisories.extend(parse_composer_audit(result.stdout, lock))
+            parsed = parse_composer_audit(result.stdout, lock)
+            report.advisories.extend(parsed)
+
+            @cache
+            def release(package: str, installed: str, advisory_id: str):
+                raw = parse_json(result.stdout, "composer audit").get("advisories", {}).get(package, [])
+                matches = [item for item in raw if item.get("advisoryId", "") == advisory_id]
+                if not matches or not matches[0].get("affectedVersions"):
+                    raise AuditToolError(f"composer audit omitted affectedVersions for {advisory_id}")
+                ranges = [composer_range(item["affectedVersions"]) for item in matches]
+                data = fetch_json(f"https://repo.packagist.org/p2/{quote(package, safe='')}.json")
+                published = {}
+                for item in data.get("packages", {}).get(package, []):
+                    normalized = item.get("version_normalized")
+                    version = item.get("version", "")
+                    has_version = normalized and version
+                    if has_version and not any(tag in version.lower() for tag in ("dev", "alpha", "beta", "rc")):
+                        published[version] = parse_composer_version(normalized)
+                return decide_release(parse_composer_version(installed), published, ranges)
+
+            report.advisories = with_release_evidence(report.advisories, lambda item: release(item.package, item.installed or "", item.id))
     except (AuditToolError, KeyError, ValueError) as error:
         report.errors.append(StackError(ECOSYSTEM, str(error)))
     try:

@@ -5,6 +5,7 @@ import shutil
 import urllib.error
 import urllib.request
 from collections.abc import Callable
+from functools import cache
 from pathlib import Path
 
 from dependency_audit.command import AuditToolError, parse_json, run_tool
@@ -13,13 +14,21 @@ from dependency_audit.models import (
     AuditReport,
     Ecosystem,
     OutdatedPackage,
+    ReleaseEvidence,
     StackError,
 )
+from dependency_audit.release_check import (
+    decide_release,
+    fetch_json,
+    with_release_evidence,
+)
+from dependency_audit.version_ranges import osv_range, parse_pub_version
 from settings import Settings
 
 LOCK_FILE = "pubspec.lock"
 ECOSYSTEM = Ecosystem.DART
 FetchAdvisories = Callable[[str], dict[str, object]]
+FetchPackage = Callable[[str], dict[str, object]]
 
 
 def is_flutter_project(checkout: Path) -> bool:
@@ -55,6 +64,10 @@ def fetch_pub_advisories(package: str) -> dict[str, object]:
             return json.loads(response.read().decode("utf-8"))
     except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as error:
         raise AuditToolError(f"pub.dev advisory lookup failed for {package}: {error}") from error
+
+
+def fetch_pub_package(package: str) -> dict[str, object]:
+    return fetch_json(f"https://pub.dev/api/packages/{package}")
 
 
 def match_pub_advisories(
@@ -109,10 +122,10 @@ def _dart_command(checkout: Path, name: str) -> list[str]:
     raise AuditToolError(f"{name} not found")
 
 
-def audit(checkout: Path, report: AuditReport, fetch: FetchAdvisories = fetch_pub_advisories) -> None:
+def audit(checkout: Path, report: AuditReport, fetch: FetchAdvisories = fetch_pub_advisories, fetch_package: FetchPackage = fetch_pub_package) -> None:
     tool_name = "flutter" if is_flutter_project(checkout) else "dart"
     try:
-        output = run_tool([*_dart_command(checkout, tool_name), "pub", "outdated", "--json"], checkout)
+        output = run_tool([*_dart_command(checkout, tool_name), "pub", "outdated", "--json", "--show-all"], checkout)
         data = parse_json(output, f"{tool_name} pub outdated")
         outdated = parse_pub_outdated(data)
         advisory_packages = parse_pub_outdated(data, advisories=True)
@@ -120,11 +133,32 @@ def audit(checkout: Path, report: AuditReport, fetch: FetchAdvisories = fetch_pu
         report.errors.append(StackError(ECOSYSTEM, str(error)))
         return
     report.outdated.extend(outdated)
+    collected = []
+    records = {}
     for package in advisory_packages:
         try:
             current = package.get("current") or {}
             version = current.get("version")
             if version:
-                report.advisories.extend(match_pub_advisories(package["package"], version, fetch(package["package"])))
+                response = fetch(package["package"])
+                collected.extend(match_pub_advisories(package["package"], version, response))
+                records.update({(package["package"], item.get("id", "")): item for item in response.get("advisories", [])})
         except (AuditToolError, KeyError, ValueError) as error:
             report.errors.append(StackError(ECOSYSTEM, str(error)))
+
+    cached_package = cache(fetch_package)
+
+    def release(package: str, installed: str, advisory_id: str) -> ReleaseEvidence:
+        affected = records[package, advisory_id].get("affected", [])
+        ranges = [osv_range(affected, package, parse_pub_version)]
+        registry = cached_package(package)
+        published = {}
+        for item in registry.get("versions", []):
+            version = item.get("version")
+            if version and not item.get("retracted"):
+                key = parse_pub_version(version)
+                if key[-1]:
+                    published[version] = key
+        return decide_release(parse_pub_version(installed), published, ranges)
+
+    report.advisories.extend(with_release_evidence(collected, lambda item: release(item.package, item.installed or "", item.id)))

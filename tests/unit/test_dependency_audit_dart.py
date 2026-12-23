@@ -7,7 +7,7 @@ import pytest
 from dependency_audit.command import AuditToolError
 from dependency_audit.dart_stack import audit as audit_dart
 from dependency_audit.dart_stack import match_pub_advisories, parse_pub_outdated
-from dependency_audit.models import AuditReport, Ecosystem, StackError
+from dependency_audit.models import AuditReport, Ecosystem, ReleaseStatus, StackError
 
 
 def test_pub_outdated_and_advisory_matching():
@@ -93,6 +93,42 @@ def test_dart_audit_continues_after_malformed_package_advisory(tmp_path, monkeyp
     assert report.errors == [StackError(Ecosystem.DART, "pub.dev advisory response has invalid advisories")]
 
 
+def test_dart_audit_downloads_each_package_once_for_release_evidence(tmp_path, monkeypatch):
+    outdated = json.dumps({"packages": [
+        {"package": "app", "current": {"version": "1.0.0"}, "isCurrentAffectedByAdvisory": True},
+    ]})
+    monkeypatch.setattr("dependency_audit.dart_stack._dart_command", lambda _checkout, _name: ["dart"])
+    monkeypatch.setattr("dependency_audit.dart_stack.run_tool", lambda *_args, **_kwargs: outdated)
+
+    def advisory(advisory_id, end):
+        events = [{"introduced": "0"}, end]
+        return {"id": advisory_id, "affected": [{"versions": ["1.0.0"], "ranges": [{"type": "SEMVER", "events": events}]}]}
+
+    calls = []
+
+    def fetch(package):
+        calls.append(("advisories", package))
+        return {"advisories": [advisory("OSV-fixed", {"fixed": "1.1.0"}), advisory("OSV-open", {"last_affected": "1.1.0"})]}
+
+    def fetch_package(package):
+        calls.append(("package", package))
+        return {"versions": [
+            {"version": "1.0.0"}, {"version": "1.1.0"},
+            {"version": "1.2.0", "retracted": True}, {"version": "2.0.0-rc.1"},
+        ]}
+
+    report = AuditReport()
+    audit_dart(tmp_path, report, fetch, fetch_package)
+
+    evidence = {item.id: (item.release.release_status, item.release.available_version) for item in report.advisories}
+    assert evidence == {
+        "OSV-fixed": (ReleaseStatus.AVAILABLE, "1.1.0"),
+        "OSV-open": (ReleaseStatus.UNRELEASED, None),
+    }
+    assert calls == [("advisories", "app"), ("package", "app")]
+    assert report.errors == []
+
+
 @pytest.mark.parametrize("pin", [".fvmrc", ".fvm"])
 @pytest.mark.parametrize("is_flutter,tool_name", [(True, "flutter"), (False, "dart")])
 def test_dart_audit_uses_fvm_for_pinned_checkout(tmp_path, monkeypatch, pin, is_flutter, tool_name):
@@ -116,7 +152,7 @@ def test_dart_audit_uses_fvm_for_pinned_checkout(tmp_path, monkeypatch, pin, is_
     report = AuditReport()
     audit_dart(tmp_path, report)
 
-    assert calls == [["C:/tools/fvm.bat", tool_name, "pub", "outdated", "--json"]]
+    assert calls == [["C:/tools/fvm.bat", tool_name, "pub", "outdated", "--json", "--show-all"]]
     assert report.errors == []
 
 
@@ -130,7 +166,7 @@ def test_dart_audit_does_not_use_fvm_for_unpinned_checkout(tmp_path, monkeypatch
     report = AuditReport()
     audit_dart(tmp_path, report)
 
-    assert calls == [["C:/dart/dart.exe", "pub", "outdated", "--json"]]
+    assert calls == [["C:/dart/dart.exe", "pub", "outdated", "--json", "--show-all"]]
     assert report.errors == []
 
 
