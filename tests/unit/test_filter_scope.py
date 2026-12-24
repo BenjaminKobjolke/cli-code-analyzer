@@ -134,6 +134,36 @@ def test_scoped_commands_batch_long_file_lists(tmp_path: Path):
     assert sorted(path for c in commands for path in c[2:]) == sorted(str(tmp_path / n) for n in names)
 
 
+def test_scoped_commands_can_shorten_paths_from_tool_working_directory(tmp_path: Path, monkeypatch):
+    names = {f"src/{i:03d}_file.dart" for i in range(12)}
+    _touch(tmp_path, *names)
+    rule = _NoopRule(_ctx(base_path=tmp_path, filter_files=names))
+    monkeypatch.setattr("rules.filter_scope.MAX_COMMAND_CHARS", 260)
+
+    commands = rule._scoped_commands(["flutter", "analyze"], (".dart",), path_base=tmp_path)
+
+    assert len(commands) == 1
+    assert set(commands[0][2:]) == {f"src\\{i:03d}_file.dart" for i in range(12)}
+
+
+def test_scoped_commands_prefix_option_like_relative_filenames(tmp_path: Path):
+    _touch(tmp_path, "-changed.dart")
+    rule = _NoopRule(_ctx(base_path=tmp_path, filter_files={"-changed.dart"}))
+
+    commands = rule._scoped_commands(["flutter", "analyze"], (".dart",), path_base=tmp_path)
+
+    assert commands == [["flutter", "analyze", ".\\-changed.dart"]]
+
+
+def test_relative_tool_path_keeps_parent_and_other_drive_targets():
+    assert _NoopRule._relative_tool_path(
+        Path(r"D:\workspace\shared\entry.dart"), Path(r"D:\workspace\package")
+    ) == r"..\shared\entry.dart"
+    assert _NoopRule._relative_tool_path(
+        Path(r"E:\shared\entry.dart"), Path(r"D:\workspace\package")
+    ) == r"E:\shared\entry.dart"
+
+
 def test_scoped_commands_batch_explicit_project_files(tmp_path: Path):
     names = {f"deep/folder_{i:03d}_long_name/file_{i:03d}_long_name.php" for i in range(150)}
     _touch(tmp_path, *names)
@@ -162,6 +192,27 @@ def test_scoped_commands_keep_small_scope_together_and_reject_one_oversize_path(
     monkeypatch.setattr('rules.filter_scope.MAX_COMMAND_CHARS', 5)
     with pytest.raises(ToolOutputError, match='a.py|b.py'):
         rule._scoped_commands(['tool'], ('.py',))
+
+
+def test_scoped_commands_quote_spaces_and_enforce_exact_windows_command_boundary(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    path = tmp_path / "folder with spaces" / "changed file.dart"
+    path.parent.mkdir(parents=True)
+    path.write_text("void main() {}\n", encoding="utf-8")
+    rule = _NoopRule(_ctx(base_path=tmp_path, filter_files={"folder with spaces/changed file.dart"}))
+    command = ["flutter", "analyze"]
+    full_command = [*command, str(path)]
+    quoted_length = len(list2cmdline(full_command))
+    monkeypatch.setattr("rules.filter_scope.MAX_COMMAND_CHARS", quoted_length)
+
+    scoped = rule._scoped_commands(command, (".dart",))
+
+    assert scoped == [full_command]
+    assert f'"{path}"' in list2cmdline(scoped[0])
+    monkeypatch.setattr("rules.filter_scope.MAX_COMMAND_CHARS", quoted_length - 1)
+    with pytest.raises(ToolOutputError, match="changed file.dart"):
+        rule._scoped_commands(command, (".dart",))
 
 
 def test_run_json_rejects_untrusted_output(tmp_path: Path):

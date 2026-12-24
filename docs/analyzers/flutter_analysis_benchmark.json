@@ -1,0 +1,2067 @@
+{
+  "schema_version": 1,
+  "candidate": "relative Flutter targets formatted against the actual package command directory before existing Windows command-length batching",
+  "source": {
+    "analyzer_head": "231354ce470158d91bad72761e5873555baf5b11",
+    "candidate_diff_sha256": "1b8ac5f28e2167484a176c2dccff297466605f7827649b49be678881bcd30e39",
+    "app_head": "ea08be4e2465cb61dc2c98583ffb0db4bd200a38",
+    "app_status": "clean before and after",
+    "flutter": "3.47.4",
+    "framework_revision": "9584c6713b324636289d067944a46fd6b49df14b",
+    "engine": "0e228ec8c8d2abc9fcf1d053e8a40665bb859ec7",
+    "dart": "3.13.3",
+    "hash_seed": 0,
+    "input_manifest": "input-manifests.json",
+    "source_hash_comparison": "source-input-hash-comparison.json"
+  },
+  "workloads": {
+    "small": {
+      "base": "71e5244bcbd7db26de45323d3006125734be1729",
+      "target_count": 14
+    },
+    "large": {
+      "base": "e88a1901b7cc127837f0a05198c609b4ae1cb5e7",
+      "target_count": 71
+    }
+  },
+  "summary": {
+    "small": {
+      "cold": {
+        "baseline_median_seconds": 60.09274489991367,
+        "baseline_range_seconds": [
+          58.81990160001442,
+          64.14316420000978
+        ],
+        "candidate_median_seconds": 52.3197260000743,
+        "candidate_range_seconds": [
+          50.123694100184366,
+          56.12928200000897
+        ],
+        "median_reduction_percent": 12.935037187576595
+      },
+      "warm": {
+        "baseline_median_seconds": 57.32901470013894,
+        "baseline_range_seconds": [
+          55.99141889996827,
+          58.55205029994249
+        ],
+        "candidate_median_seconds": 50.34890089998953,
+        "candidate_range_seconds": [
+          50.280809599906206,
+          52.83028760016896
+        ],
+        "median_reduction_percent": 12.175534215369122
+      }
+    },
+    "large": {
+      "cold": {
+        "baseline_median_seconds": 141.33022550004534,
+        "baseline_range_seconds": [
+          139.7256746001076,
+          147.92541870009154
+        ],
+        "candidate_median_seconds": 55.6297585000284,
+        "candidate_range_seconds": [
+          54.94027839996852,
+          56.81523030018434
+        ],
+        "median_reduction_percent": 60.638456279820666
+      },
+      "warm": {
+        "baseline_median_seconds": 130.0455410000868,
+        "baseline_range_seconds": [
+          129.74259080016054,
+          143.6362012999598
+        ],
+        "candidate_median_seconds": 54.16282900003716,
+        "candidate_range_seconds": [
+          54.11094080004841,
+          57.21908110007644
+        ],
+        "median_reduction_percent": 58.3508757136079
+      }
+    }
+  },
+  "samples": [
+    {
+      "workload": "small",
+      "state": "cold",
+      "pairs": [
+        {
+          "pair": 1,
+          "baseline": {
+            "trace": "work/corrected/s01/cold-trace.json",
+            "cli_seconds": 60.09274489991367,
+            "commands": [
+              {
+                "seconds": 45.90931359981187,
+                "exit_code": 1,
+                "target_count": 14,
+                "quoted_command_chars": 2422
+              }
+            ],
+            "diagnostics": [
+              {
+                "severity": "warning",
+                "message": "The getter doesn't override an inherited getter. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 93,
+                "column": 15,
+                "code": "override_on_non_overriding_member"
+              },
+              {
+                "severity": "warning",
+                "message": "The method doesn't override an inherited method. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 57,
+                "column": 16,
+                "code": "override_on_non_overriding_member"
+              },
+              {
+                "severity": "warning",
+                "message": "The method doesn't override an inherited method. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 64,
+                "column": 16,
+                "code": "override_on_non_overriding_member"
+              },
+              {
+                "severity": "warning",
+                "message": "The method doesn't override an inherited method. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 100,
+                "column": 23,
+                "code": "override_on_non_overriding_member"
+              }
+            ]
+          },
+          "candidate": {
+            "trace": "work/candidate-matrix-q/small-01/cold-trace.json",
+            "cli_seconds": 52.3197260000743,
+            "commands": [
+              {
+                "seconds": 40.67608439992182,
+                "exit_code": 1,
+                "target_count": 14,
+                "quoted_command_chars": 672
+              }
+            ],
+            "diagnostics": [
+              {
+                "severity": "warning",
+                "message": "The getter doesn't override an inherited getter. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 93,
+                "column": 15,
+                "code": "override_on_non_overriding_member"
+              },
+              {
+                "severity": "warning",
+                "message": "The method doesn't override an inherited method. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 57,
+                "column": 16,
+                "code": "override_on_non_overriding_member"
+              },
+              {
+                "severity": "warning",
+                "message": "The method doesn't override an inherited method. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 64,
+                "column": 16,
+                "code": "override_on_non_overriding_member"
+              },
+              {
+                "severity": "warning",
+                "message": "The method doesn't override an inherited method. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 100,
+                "column": 23,
+                "code": "override_on_non_overriding_member"
+              }
+            ]
+          },
+          "diagnostics_equal": true,
+          "exit_class_equal": true
+        },
+        {
+          "pair": 2,
+          "baseline": {
+            "trace": "work/corrected/s02/cold-trace.json",
+            "cli_seconds": 58.81990160001442,
+            "commands": [
+              {
+                "seconds": 45.19304460007697,
+                "exit_code": 1,
+                "target_count": 14,
+                "quoted_command_chars": 2422
+              }
+            ],
+            "diagnostics": [
+              {
+                "severity": "warning",
+                "message": "The getter doesn't override an inherited getter. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 93,
+                "column": 15,
+                "code": "override_on_non_overriding_member"
+              },
+              {
+                "severity": "warning",
+                "message": "The method doesn't override an inherited method. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 57,
+                "column": 16,
+                "code": "override_on_non_overriding_member"
+              },
+              {
+                "severity": "warning",
+                "message": "The method doesn't override an inherited method. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 64,
+                "column": 16,
+                "code": "override_on_non_overriding_member"
+              },
+              {
+                "severity": "warning",
+                "message": "The method doesn't override an inherited method. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 100,
+                "column": 23,
+                "code": "override_on_non_overriding_member"
+              }
+            ]
+          },
+          "candidate": {
+            "trace": "work/candidate-matrix-q/small-02/cold-trace.json",
+            "cli_seconds": 50.123694100184366,
+            "commands": [
+              {
+                "seconds": 38.254082600120455,
+                "exit_code": 1,
+                "target_count": 14,
+                "quoted_command_chars": 672
+              }
+            ],
+            "diagnostics": [
+              {
+                "severity": "warning",
+                "message": "The getter doesn't override an inherited getter. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 93,
+                "column": 15,
+                "code": "override_on_non_overriding_member"
+              },
+              {
+                "severity": "warning",
+                "message": "The method doesn't override an inherited method. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 57,
+                "column": 16,
+                "code": "override_on_non_overriding_member"
+              },
+              {
+                "severity": "warning",
+                "message": "The method doesn't override an inherited method. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 64,
+                "column": 16,
+                "code": "override_on_non_overriding_member"
+              },
+              {
+                "severity": "warning",
+                "message": "The method doesn't override an inherited method. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 100,
+                "column": 23,
+                "code": "override_on_non_overriding_member"
+              }
+            ]
+          },
+          "diagnostics_equal": true,
+          "exit_class_equal": true
+        },
+        {
+          "pair": 3,
+          "baseline": {
+            "trace": "work/corrected/s03/cold-trace.json",
+            "cli_seconds": 64.14316420000978,
+            "commands": [
+              {
+                "seconds": 48.56320350011811,
+                "exit_code": 1,
+                "target_count": 14,
+                "quoted_command_chars": 2422
+              }
+            ],
+            "diagnostics": [
+              {
+                "severity": "warning",
+                "message": "The getter doesn't override an inherited getter. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 93,
+                "column": 15,
+                "code": "override_on_non_overriding_member"
+              },
+              {
+                "severity": "warning",
+                "message": "The method doesn't override an inherited method. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 57,
+                "column": 16,
+                "code": "override_on_non_overriding_member"
+              },
+              {
+                "severity": "warning",
+                "message": "The method doesn't override an inherited method. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 64,
+                "column": 16,
+                "code": "override_on_non_overriding_member"
+              },
+              {
+                "severity": "warning",
+                "message": "The method doesn't override an inherited method. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 100,
+                "column": 23,
+                "code": "override_on_non_overriding_member"
+              }
+            ]
+          },
+          "candidate": {
+            "trace": "work/candidate-matrix-q/small-03/cold-trace.json",
+            "cli_seconds": 56.12928200000897,
+            "commands": [
+              {
+                "seconds": 42.61151200020686,
+                "exit_code": 1,
+                "target_count": 14,
+                "quoted_command_chars": 672
+              }
+            ],
+            "diagnostics": [
+              {
+                "severity": "warning",
+                "message": "The getter doesn't override an inherited getter. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 93,
+                "column": 15,
+                "code": "override_on_non_overriding_member"
+              },
+              {
+                "severity": "warning",
+                "message": "The method doesn't override an inherited method. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 57,
+                "column": 16,
+                "code": "override_on_non_overriding_member"
+              },
+              {
+                "severity": "warning",
+                "message": "The method doesn't override an inherited method. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 64,
+                "column": 16,
+                "code": "override_on_non_overriding_member"
+              },
+              {
+                "severity": "warning",
+                "message": "The method doesn't override an inherited method. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 100,
+                "column": 23,
+                "code": "override_on_non_overriding_member"
+              }
+            ]
+          },
+          "diagnostics_equal": true,
+          "exit_class_equal": true
+        }
+      ]
+    },
+    {
+      "workload": "small",
+      "state": "warm",
+      "pairs": [
+        {
+          "pair": 1,
+          "baseline": {
+            "trace": "work/corrected/s01/warm-trace.json",
+            "cli_seconds": 58.55205029994249,
+            "commands": [
+              {
+                "seconds": 43.36358350003138,
+                "exit_code": 1,
+                "target_count": 14,
+                "quoted_command_chars": 2422
+              }
+            ],
+            "diagnostics": [
+              {
+                "severity": "warning",
+                "message": "The getter doesn't override an inherited getter. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 93,
+                "column": 15,
+                "code": "override_on_non_overriding_member"
+              },
+              {
+                "severity": "warning",
+                "message": "The method doesn't override an inherited method. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 57,
+                "column": 16,
+                "code": "override_on_non_overriding_member"
+              },
+              {
+                "severity": "warning",
+                "message": "The method doesn't override an inherited method. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 64,
+                "column": 16,
+                "code": "override_on_non_overriding_member"
+              },
+              {
+                "severity": "warning",
+                "message": "The method doesn't override an inherited method. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 100,
+                "column": 23,
+                "code": "override_on_non_overriding_member"
+              }
+            ]
+          },
+          "candidate": {
+            "trace": "work/candidate-matrix-q/small-01/warm-trace.json",
+            "cli_seconds": 50.280809599906206,
+            "commands": [
+              {
+                "seconds": 37.67885160003789,
+                "exit_code": 1,
+                "target_count": 14,
+                "quoted_command_chars": 672
+              }
+            ],
+            "diagnostics": [
+              {
+                "severity": "warning",
+                "message": "The getter doesn't override an inherited getter. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 93,
+                "column": 15,
+                "code": "override_on_non_overriding_member"
+              },
+              {
+                "severity": "warning",
+                "message": "The method doesn't override an inherited method. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 57,
+                "column": 16,
+                "code": "override_on_non_overriding_member"
+              },
+              {
+                "severity": "warning",
+                "message": "The method doesn't override an inherited method. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 64,
+                "column": 16,
+                "code": "override_on_non_overriding_member"
+              },
+              {
+                "severity": "warning",
+                "message": "The method doesn't override an inherited method. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 100,
+                "column": 23,
+                "code": "override_on_non_overriding_member"
+              }
+            ]
+          },
+          "diagnostics_equal": true,
+          "exit_class_equal": true
+        },
+        {
+          "pair": 2,
+          "baseline": {
+            "trace": "work/corrected/s02/warm-trace.json",
+            "cli_seconds": 57.32901470013894,
+            "commands": [
+              {
+                "seconds": 43.13454779982567,
+                "exit_code": 1,
+                "target_count": 14,
+                "quoted_command_chars": 2422
+              }
+            ],
+            "diagnostics": [
+              {
+                "severity": "warning",
+                "message": "The getter doesn't override an inherited getter. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 93,
+                "column": 15,
+                "code": "override_on_non_overriding_member"
+              },
+              {
+                "severity": "warning",
+                "message": "The method doesn't override an inherited method. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 57,
+                "column": 16,
+                "code": "override_on_non_overriding_member"
+              },
+              {
+                "severity": "warning",
+                "message": "The method doesn't override an inherited method. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 64,
+                "column": 16,
+                "code": "override_on_non_overriding_member"
+              },
+              {
+                "severity": "warning",
+                "message": "The method doesn't override an inherited method. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 100,
+                "column": 23,
+                "code": "override_on_non_overriding_member"
+              }
+            ]
+          },
+          "candidate": {
+            "trace": "work/candidate-matrix-q/small-02/warm-trace.json",
+            "cli_seconds": 50.34890089998953,
+            "commands": [
+              {
+                "seconds": 37.04305199999362,
+                "exit_code": 1,
+                "target_count": 14,
+                "quoted_command_chars": 672
+              }
+            ],
+            "diagnostics": [
+              {
+                "severity": "warning",
+                "message": "The getter doesn't override an inherited getter. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 93,
+                "column": 15,
+                "code": "override_on_non_overriding_member"
+              },
+              {
+                "severity": "warning",
+                "message": "The method doesn't override an inherited method. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 57,
+                "column": 16,
+                "code": "override_on_non_overriding_member"
+              },
+              {
+                "severity": "warning",
+                "message": "The method doesn't override an inherited method. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 64,
+                "column": 16,
+                "code": "override_on_non_overriding_member"
+              },
+              {
+                "severity": "warning",
+                "message": "The method doesn't override an inherited method. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 100,
+                "column": 23,
+                "code": "override_on_non_overriding_member"
+              }
+            ]
+          },
+          "diagnostics_equal": true,
+          "exit_class_equal": true
+        },
+        {
+          "pair": 3,
+          "baseline": {
+            "trace": "work/corrected/s03/warm-trace.json",
+            "cli_seconds": 55.99141889996827,
+            "commands": [
+              {
+                "seconds": 41.728010799968615,
+                "exit_code": 1,
+                "target_count": 14,
+                "quoted_command_chars": 2422
+              }
+            ],
+            "diagnostics": [
+              {
+                "severity": "warning",
+                "message": "The getter doesn't override an inherited getter. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 93,
+                "column": 15,
+                "code": "override_on_non_overriding_member"
+              },
+              {
+                "severity": "warning",
+                "message": "The method doesn't override an inherited method. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 57,
+                "column": 16,
+                "code": "override_on_non_overriding_member"
+              },
+              {
+                "severity": "warning",
+                "message": "The method doesn't override an inherited method. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 64,
+                "column": 16,
+                "code": "override_on_non_overriding_member"
+              },
+              {
+                "severity": "warning",
+                "message": "The method doesn't override an inherited method. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 100,
+                "column": 23,
+                "code": "override_on_non_overriding_member"
+              }
+            ]
+          },
+          "candidate": {
+            "trace": "work/candidate-matrix-q/small-03/warm-trace.json",
+            "cli_seconds": 52.83028760016896,
+            "commands": [
+              {
+                "seconds": 39.677299099974334,
+                "exit_code": 1,
+                "target_count": 14,
+                "quoted_command_chars": 672
+              }
+            ],
+            "diagnostics": [
+              {
+                "severity": "warning",
+                "message": "The getter doesn't override an inherited getter. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 93,
+                "column": 15,
+                "code": "override_on_non_overriding_member"
+              },
+              {
+                "severity": "warning",
+                "message": "The method doesn't override an inherited method. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 57,
+                "column": 16,
+                "code": "override_on_non_overriding_member"
+              },
+              {
+                "severity": "warning",
+                "message": "The method doesn't override an inherited method. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 64,
+                "column": 16,
+                "code": "override_on_non_overriding_member"
+              },
+              {
+                "severity": "warning",
+                "message": "The method doesn't override an inherited method. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 100,
+                "column": 23,
+                "code": "override_on_non_overriding_member"
+              }
+            ]
+          },
+          "diagnostics_equal": true,
+          "exit_class_equal": true
+        }
+      ]
+    },
+    {
+      "workload": "large",
+      "state": "cold",
+      "pairs": [
+        {
+          "pair": 1,
+          "baseline": {
+            "trace": "work/corrected/l01/cold-trace.json",
+            "cli_seconds": 141.33022550004534,
+            "commands": [
+              {
+                "seconds": 44.98890760005452,
+                "exit_code": 1,
+                "target_count": 34,
+                "quoted_command_chars": 5924
+              },
+              {
+                "seconds": 43.891985199879855,
+                "exit_code": 1,
+                "target_count": 34,
+                "quoted_command_chars": 5873
+              },
+              {
+                "seconds": 38.50890229991637,
+                "exit_code": 1,
+                "target_count": 3,
+                "quoted_command_chars": 525
+              }
+            ],
+            "diagnostics": [
+              {
+                "severity": "info",
+                "message": "Import of a library in the 'lib/src' directory of another package. Try importing a public library that exports this library, or removing the import",
+                "path": "lib/demos/live_startup_timing_screen.dart",
+                "line": 2,
+                "column": 8,
+                "code": "implementation_imports"
+              },
+              {
+                "severity": "info",
+                "message": "The import of 'dart:async' is unnecessary because all of the used elements are also provided by the import of 'package:flutter_test/flutter_test.dart'. Try removing the import directive",
+                "path": "test/screens/text_editor/text_editor_save_mixin_test.dart",
+                "line": 1,
+                "column": 8,
+                "code": "unnecessary_import"
+              },
+              {
+                "severity": "info",
+                "message": "The import of 'dart:typed_data' is unnecessary because all of the used elements are also provided by the import of 'package:flutter/services.dart'. Try removing the import directive",
+                "path": "test/screens/directory_browser/photo_tag_open_dual_pane_test.dart",
+                "line": 4,
+                "column": 8,
+                "code": "unnecessary_import"
+              },
+              {
+                "severity": "info",
+                "message": "The import of 'dart:typed_data' is unnecessary because all of the used elements are also provided by the import of 'package:flutter/services.dart'. Try removing the import directive",
+                "path": "test/screens/directory_browser/shizuku_storage_test.dart",
+                "line": 2,
+                "column": 8,
+                "code": "unnecessary_import"
+              },
+              {
+                "severity": "info",
+                "message": "The imported package 'fake_async' isn't a dependency of the importing package. Try adding a dependency for 'fake_async' in the 'pubspec.yaml' file",
+                "path": "test/services/startup/startup_session_test.dart",
+                "line": 8,
+                "column": 8,
+                "code": "depend_on_referenced_packages"
+              },
+              {
+                "severity": "info",
+                "message": "Use interpolation to compose strings and values. Try using string interpolation to build the composite string",
+                "path": "test/tools/visual_check_setup_declaration_test.dart",
+                "line": 61,
+                "column": 33,
+                "code": "prefer_interpolation_to_compose_strings"
+              },
+              {
+                "severity": "warning",
+                "message": "The getter doesn't override an inherited getter. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 93,
+                "column": 15,
+                "code": "override_on_non_overriding_member"
+              },
+              {
+                "severity": "warning",
+                "message": "The method doesn't override an inherited method. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 57,
+                "column": 16,
+                "code": "override_on_non_overriding_member"
+              },
+              {
+                "severity": "warning",
+                "message": "The method doesn't override an inherited method. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 64,
+                "column": 16,
+                "code": "override_on_non_overriding_member"
+              },
+              {
+                "severity": "warning",
+                "message": "The method doesn't override an inherited method. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 100,
+                "column": 23,
+                "code": "override_on_non_overriding_member"
+              },
+              {
+                "severity": "warning",
+                "message": "The method doesn't override an inherited method. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "test/demos/live_dual_pane_test_support.dart",
+                "line": 66,
+                "column": 16,
+                "code": "override_on_non_overriding_member"
+              }
+            ]
+          },
+          "candidate": {
+            "trace": "work/candidate-matrix-q/large-01/cold-trace.json",
+            "cli_seconds": 54.94027839996852,
+            "commands": [
+              {
+                "seconds": 40.29226820007898,
+                "exit_code": 1,
+                "target_count": 71,
+                "quoted_command_chars": 3409
+              }
+            ],
+            "diagnostics": [
+              {
+                "severity": "info",
+                "message": "Import of a library in the 'lib/src' directory of another package. Try importing a public library that exports this library, or removing the import",
+                "path": "lib/demos/live_startup_timing_screen.dart",
+                "line": 2,
+                "column": 8,
+                "code": "implementation_imports"
+              },
+              {
+                "severity": "info",
+                "message": "The import of 'dart:async' is unnecessary because all of the used elements are also provided by the import of 'package:flutter_test/flutter_test.dart'. Try removing the import directive",
+                "path": "test/screens/text_editor/text_editor_save_mixin_test.dart",
+                "line": 1,
+                "column": 8,
+                "code": "unnecessary_import"
+              },
+              {
+                "severity": "info",
+                "message": "The import of 'dart:typed_data' is unnecessary because all of the used elements are also provided by the import of 'package:flutter/services.dart'. Try removing the import directive",
+                "path": "test/screens/directory_browser/photo_tag_open_dual_pane_test.dart",
+                "line": 4,
+                "column": 8,
+                "code": "unnecessary_import"
+              },
+              {
+                "severity": "info",
+                "message": "The import of 'dart:typed_data' is unnecessary because all of the used elements are also provided by the import of 'package:flutter/services.dart'. Try removing the import directive",
+                "path": "test/screens/directory_browser/shizuku_storage_test.dart",
+                "line": 2,
+                "column": 8,
+                "code": "unnecessary_import"
+              },
+              {
+                "severity": "info",
+                "message": "The imported package 'fake_async' isn't a dependency of the importing package. Try adding a dependency for 'fake_async' in the 'pubspec.yaml' file",
+                "path": "test/services/startup/startup_session_test.dart",
+                "line": 8,
+                "column": 8,
+                "code": "depend_on_referenced_packages"
+              },
+              {
+                "severity": "info",
+                "message": "Use interpolation to compose strings and values. Try using string interpolation to build the composite string",
+                "path": "test/tools/visual_check_setup_declaration_test.dart",
+                "line": 61,
+                "column": 33,
+                "code": "prefer_interpolation_to_compose_strings"
+              },
+              {
+                "severity": "warning",
+                "message": "The getter doesn't override an inherited getter. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 93,
+                "column": 15,
+                "code": "override_on_non_overriding_member"
+              },
+              {
+                "severity": "warning",
+                "message": "The method doesn't override an inherited method. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 57,
+                "column": 16,
+                "code": "override_on_non_overriding_member"
+              },
+              {
+                "severity": "warning",
+                "message": "The method doesn't override an inherited method. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 64,
+                "column": 16,
+                "code": "override_on_non_overriding_member"
+              },
+              {
+                "severity": "warning",
+                "message": "The method doesn't override an inherited method. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 100,
+                "column": 23,
+                "code": "override_on_non_overriding_member"
+              },
+              {
+                "severity": "warning",
+                "message": "The method doesn't override an inherited method. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "test/demos/live_dual_pane_test_support.dart",
+                "line": 66,
+                "column": 16,
+                "code": "override_on_non_overriding_member"
+              }
+            ]
+          },
+          "diagnostics_equal": true,
+          "exit_class_equal": true
+        },
+        {
+          "pair": 2,
+          "baseline": {
+            "trace": "work/corrected/l02/cold-trace.json",
+            "cli_seconds": 139.7256746001076,
+            "commands": [
+              {
+                "seconds": 46.082366900052875,
+                "exit_code": 1,
+                "target_count": 34,
+                "quoted_command_chars": 5924
+              },
+              {
+                "seconds": 41.30348150013015,
+                "exit_code": 1,
+                "target_count": 34,
+                "quoted_command_chars": 5873
+              },
+              {
+                "seconds": 38.829503800021484,
+                "exit_code": 1,
+                "target_count": 3,
+                "quoted_command_chars": 525
+              }
+            ],
+            "diagnostics": [
+              {
+                "severity": "info",
+                "message": "Import of a library in the 'lib/src' directory of another package. Try importing a public library that exports this library, or removing the import",
+                "path": "lib/demos/live_startup_timing_screen.dart",
+                "line": 2,
+                "column": 8,
+                "code": "implementation_imports"
+              },
+              {
+                "severity": "info",
+                "message": "The import of 'dart:async' is unnecessary because all of the used elements are also provided by the import of 'package:flutter_test/flutter_test.dart'. Try removing the import directive",
+                "path": "test/screens/text_editor/text_editor_save_mixin_test.dart",
+                "line": 1,
+                "column": 8,
+                "code": "unnecessary_import"
+              },
+              {
+                "severity": "info",
+                "message": "The import of 'dart:typed_data' is unnecessary because all of the used elements are also provided by the import of 'package:flutter/services.dart'. Try removing the import directive",
+                "path": "test/screens/directory_browser/photo_tag_open_dual_pane_test.dart",
+                "line": 4,
+                "column": 8,
+                "code": "unnecessary_import"
+              },
+              {
+                "severity": "info",
+                "message": "The import of 'dart:typed_data' is unnecessary because all of the used elements are also provided by the import of 'package:flutter/services.dart'. Try removing the import directive",
+                "path": "test/screens/directory_browser/shizuku_storage_test.dart",
+                "line": 2,
+                "column": 8,
+                "code": "unnecessary_import"
+              },
+              {
+                "severity": "info",
+                "message": "The imported package 'fake_async' isn't a dependency of the importing package. Try adding a dependency for 'fake_async' in the 'pubspec.yaml' file",
+                "path": "test/services/startup/startup_session_test.dart",
+                "line": 8,
+                "column": 8,
+                "code": "depend_on_referenced_packages"
+              },
+              {
+                "severity": "info",
+                "message": "Use interpolation to compose strings and values. Try using string interpolation to build the composite string",
+                "path": "test/tools/visual_check_setup_declaration_test.dart",
+                "line": 61,
+                "column": 33,
+                "code": "prefer_interpolation_to_compose_strings"
+              },
+              {
+                "severity": "warning",
+                "message": "The getter doesn't override an inherited getter. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 93,
+                "column": 15,
+                "code": "override_on_non_overriding_member"
+              },
+              {
+                "severity": "warning",
+                "message": "The method doesn't override an inherited method. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 57,
+                "column": 16,
+                "code": "override_on_non_overriding_member"
+              },
+              {
+                "severity": "warning",
+                "message": "The method doesn't override an inherited method. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 64,
+                "column": 16,
+                "code": "override_on_non_overriding_member"
+              },
+              {
+                "severity": "warning",
+                "message": "The method doesn't override an inherited method. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 100,
+                "column": 23,
+                "code": "override_on_non_overriding_member"
+              },
+              {
+                "severity": "warning",
+                "message": "The method doesn't override an inherited method. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "test/demos/live_dual_pane_test_support.dart",
+                "line": 66,
+                "column": 16,
+                "code": "override_on_non_overriding_member"
+              }
+            ]
+          },
+          "candidate": {
+            "trace": "work/candidate-matrix-q/large-02/cold-trace.json",
+            "cli_seconds": 55.6297585000284,
+            "commands": [
+              {
+                "seconds": 42.033512299880385,
+                "exit_code": 1,
+                "target_count": 71,
+                "quoted_command_chars": 3409
+              }
+            ],
+            "diagnostics": [
+              {
+                "severity": "info",
+                "message": "Import of a library in the 'lib/src' directory of another package. Try importing a public library that exports this library, or removing the import",
+                "path": "lib/demos/live_startup_timing_screen.dart",
+                "line": 2,
+                "column": 8,
+                "code": "implementation_imports"
+              },
+              {
+                "severity": "info",
+                "message": "The import of 'dart:async' is unnecessary because all of the used elements are also provided by the import of 'package:flutter_test/flutter_test.dart'. Try removing the import directive",
+                "path": "test/screens/text_editor/text_editor_save_mixin_test.dart",
+                "line": 1,
+                "column": 8,
+                "code": "unnecessary_import"
+              },
+              {
+                "severity": "info",
+                "message": "The import of 'dart:typed_data' is unnecessary because all of the used elements are also provided by the import of 'package:flutter/services.dart'. Try removing the import directive",
+                "path": "test/screens/directory_browser/photo_tag_open_dual_pane_test.dart",
+                "line": 4,
+                "column": 8,
+                "code": "unnecessary_import"
+              },
+              {
+                "severity": "info",
+                "message": "The import of 'dart:typed_data' is unnecessary because all of the used elements are also provided by the import of 'package:flutter/services.dart'. Try removing the import directive",
+                "path": "test/screens/directory_browser/shizuku_storage_test.dart",
+                "line": 2,
+                "column": 8,
+                "code": "unnecessary_import"
+              },
+              {
+                "severity": "info",
+                "message": "The imported package 'fake_async' isn't a dependency of the importing package. Try adding a dependency for 'fake_async' in the 'pubspec.yaml' file",
+                "path": "test/services/startup/startup_session_test.dart",
+                "line": 8,
+                "column": 8,
+                "code": "depend_on_referenced_packages"
+              },
+              {
+                "severity": "info",
+                "message": "Use interpolation to compose strings and values. Try using string interpolation to build the composite string",
+                "path": "test/tools/visual_check_setup_declaration_test.dart",
+                "line": 61,
+                "column": 33,
+                "code": "prefer_interpolation_to_compose_strings"
+              },
+              {
+                "severity": "warning",
+                "message": "The getter doesn't override an inherited getter. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 93,
+                "column": 15,
+                "code": "override_on_non_overriding_member"
+              },
+              {
+                "severity": "warning",
+                "message": "The method doesn't override an inherited method. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 57,
+                "column": 16,
+                "code": "override_on_non_overriding_member"
+              },
+              {
+                "severity": "warning",
+                "message": "The method doesn't override an inherited method. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 64,
+                "column": 16,
+                "code": "override_on_non_overriding_member"
+              },
+              {
+                "severity": "warning",
+                "message": "The method doesn't override an inherited method. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 100,
+                "column": 23,
+                "code": "override_on_non_overriding_member"
+              },
+              {
+                "severity": "warning",
+                "message": "The method doesn't override an inherited method. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "test/demos/live_dual_pane_test_support.dart",
+                "line": 66,
+                "column": 16,
+                "code": "override_on_non_overriding_member"
+              }
+            ]
+          },
+          "diagnostics_equal": true,
+          "exit_class_equal": true
+        },
+        {
+          "pair": 3,
+          "baseline": {
+            "trace": "work/corrected/l03/cold-trace.json",
+            "cli_seconds": 147.92541870009154,
+            "commands": [
+              {
+                "seconds": 47.87318620015867,
+                "exit_code": 1,
+                "target_count": 34,
+                "quoted_command_chars": 5924
+              },
+              {
+                "seconds": 44.79719730000943,
+                "exit_code": 1,
+                "target_count": 34,
+                "quoted_command_chars": 5873
+              },
+              {
+                "seconds": 39.993189699947834,
+                "exit_code": 1,
+                "target_count": 3,
+                "quoted_command_chars": 525
+              }
+            ],
+            "diagnostics": [
+              {
+                "severity": "info",
+                "message": "Import of a library in the 'lib/src' directory of another package. Try importing a public library that exports this library, or removing the import",
+                "path": "lib/demos/live_startup_timing_screen.dart",
+                "line": 2,
+                "column": 8,
+                "code": "implementation_imports"
+              },
+              {
+                "severity": "info",
+                "message": "The import of 'dart:async' is unnecessary because all of the used elements are also provided by the import of 'package:flutter_test/flutter_test.dart'. Try removing the import directive",
+                "path": "test/screens/text_editor/text_editor_save_mixin_test.dart",
+                "line": 1,
+                "column": 8,
+                "code": "unnecessary_import"
+              },
+              {
+                "severity": "info",
+                "message": "The import of 'dart:typed_data' is unnecessary because all of the used elements are also provided by the import of 'package:flutter/services.dart'. Try removing the import directive",
+                "path": "test/screens/directory_browser/photo_tag_open_dual_pane_test.dart",
+                "line": 4,
+                "column": 8,
+                "code": "unnecessary_import"
+              },
+              {
+                "severity": "info",
+                "message": "The import of 'dart:typed_data' is unnecessary because all of the used elements are also provided by the import of 'package:flutter/services.dart'. Try removing the import directive",
+                "path": "test/screens/directory_browser/shizuku_storage_test.dart",
+                "line": 2,
+                "column": 8,
+                "code": "unnecessary_import"
+              },
+              {
+                "severity": "info",
+                "message": "The imported package 'fake_async' isn't a dependency of the importing package. Try adding a dependency for 'fake_async' in the 'pubspec.yaml' file",
+                "path": "test/services/startup/startup_session_test.dart",
+                "line": 8,
+                "column": 8,
+                "code": "depend_on_referenced_packages"
+              },
+              {
+                "severity": "info",
+                "message": "Use interpolation to compose strings and values. Try using string interpolation to build the composite string",
+                "path": "test/tools/visual_check_setup_declaration_test.dart",
+                "line": 61,
+                "column": 33,
+                "code": "prefer_interpolation_to_compose_strings"
+              },
+              {
+                "severity": "warning",
+                "message": "The getter doesn't override an inherited getter. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 93,
+                "column": 15,
+                "code": "override_on_non_overriding_member"
+              },
+              {
+                "severity": "warning",
+                "message": "The method doesn't override an inherited method. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 57,
+                "column": 16,
+                "code": "override_on_non_overriding_member"
+              },
+              {
+                "severity": "warning",
+                "message": "The method doesn't override an inherited method. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 64,
+                "column": 16,
+                "code": "override_on_non_overriding_member"
+              },
+              {
+                "severity": "warning",
+                "message": "The method doesn't override an inherited method. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 100,
+                "column": 23,
+                "code": "override_on_non_overriding_member"
+              },
+              {
+                "severity": "warning",
+                "message": "The method doesn't override an inherited method. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "test/demos/live_dual_pane_test_support.dart",
+                "line": 66,
+                "column": 16,
+                "code": "override_on_non_overriding_member"
+              }
+            ]
+          },
+          "candidate": {
+            "trace": "work/candidate-matrix-q/large-03/cold-trace.json",
+            "cli_seconds": 56.81523030018434,
+            "commands": [
+              {
+                "seconds": 42.36890280013904,
+                "exit_code": 1,
+                "target_count": 71,
+                "quoted_command_chars": 3409
+              }
+            ],
+            "diagnostics": [
+              {
+                "severity": "info",
+                "message": "Import of a library in the 'lib/src' directory of another package. Try importing a public library that exports this library, or removing the import",
+                "path": "lib/demos/live_startup_timing_screen.dart",
+                "line": 2,
+                "column": 8,
+                "code": "implementation_imports"
+              },
+              {
+                "severity": "info",
+                "message": "The import of 'dart:async' is unnecessary because all of the used elements are also provided by the import of 'package:flutter_test/flutter_test.dart'. Try removing the import directive",
+                "path": "test/screens/text_editor/text_editor_save_mixin_test.dart",
+                "line": 1,
+                "column": 8,
+                "code": "unnecessary_import"
+              },
+              {
+                "severity": "info",
+                "message": "The import of 'dart:typed_data' is unnecessary because all of the used elements are also provided by the import of 'package:flutter/services.dart'. Try removing the import directive",
+                "path": "test/screens/directory_browser/photo_tag_open_dual_pane_test.dart",
+                "line": 4,
+                "column": 8,
+                "code": "unnecessary_import"
+              },
+              {
+                "severity": "info",
+                "message": "The import of 'dart:typed_data' is unnecessary because all of the used elements are also provided by the import of 'package:flutter/services.dart'. Try removing the import directive",
+                "path": "test/screens/directory_browser/shizuku_storage_test.dart",
+                "line": 2,
+                "column": 8,
+                "code": "unnecessary_import"
+              },
+              {
+                "severity": "info",
+                "message": "The imported package 'fake_async' isn't a dependency of the importing package. Try adding a dependency for 'fake_async' in the 'pubspec.yaml' file",
+                "path": "test/services/startup/startup_session_test.dart",
+                "line": 8,
+                "column": 8,
+                "code": "depend_on_referenced_packages"
+              },
+              {
+                "severity": "info",
+                "message": "Use interpolation to compose strings and values. Try using string interpolation to build the composite string",
+                "path": "test/tools/visual_check_setup_declaration_test.dart",
+                "line": 61,
+                "column": 33,
+                "code": "prefer_interpolation_to_compose_strings"
+              },
+              {
+                "severity": "warning",
+                "message": "The getter doesn't override an inherited getter. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 93,
+                "column": 15,
+                "code": "override_on_non_overriding_member"
+              },
+              {
+                "severity": "warning",
+                "message": "The method doesn't override an inherited method. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 57,
+                "column": 16,
+                "code": "override_on_non_overriding_member"
+              },
+              {
+                "severity": "warning",
+                "message": "The method doesn't override an inherited method. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 64,
+                "column": 16,
+                "code": "override_on_non_overriding_member"
+              },
+              {
+                "severity": "warning",
+                "message": "The method doesn't override an inherited method. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 100,
+                "column": 23,
+                "code": "override_on_non_overriding_member"
+              },
+              {
+                "severity": "warning",
+                "message": "The method doesn't override an inherited method. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "test/demos/live_dual_pane_test_support.dart",
+                "line": 66,
+                "column": 16,
+                "code": "override_on_non_overriding_member"
+              }
+            ]
+          },
+          "diagnostics_equal": true,
+          "exit_class_equal": true
+        }
+      ]
+    },
+    {
+      "workload": "large",
+      "state": "warm",
+      "pairs": [
+        {
+          "pair": 1,
+          "baseline": {
+            "trace": "work/corrected/l01/warm-trace.json",
+            "cli_seconds": 143.6362012999598,
+            "commands": [
+              {
+                "seconds": 41.51799469999969,
+                "exit_code": 1,
+                "target_count": 34,
+                "quoted_command_chars": 5924
+              },
+              {
+                "seconds": 43.30696119996719,
+                "exit_code": 1,
+                "target_count": 34,
+                "quoted_command_chars": 5873
+              },
+              {
+                "seconds": 42.203895800048485,
+                "exit_code": 1,
+                "target_count": 3,
+                "quoted_command_chars": 525
+              }
+            ],
+            "diagnostics": [
+              {
+                "severity": "info",
+                "message": "Import of a library in the 'lib/src' directory of another package. Try importing a public library that exports this library, or removing the import",
+                "path": "lib/demos/live_startup_timing_screen.dart",
+                "line": 2,
+                "column": 8,
+                "code": "implementation_imports"
+              },
+              {
+                "severity": "info",
+                "message": "The import of 'dart:async' is unnecessary because all of the used elements are also provided by the import of 'package:flutter_test/flutter_test.dart'. Try removing the import directive",
+                "path": "test/screens/text_editor/text_editor_save_mixin_test.dart",
+                "line": 1,
+                "column": 8,
+                "code": "unnecessary_import"
+              },
+              {
+                "severity": "info",
+                "message": "The import of 'dart:typed_data' is unnecessary because all of the used elements are also provided by the import of 'package:flutter/services.dart'. Try removing the import directive",
+                "path": "test/screens/directory_browser/photo_tag_open_dual_pane_test.dart",
+                "line": 4,
+                "column": 8,
+                "code": "unnecessary_import"
+              },
+              {
+                "severity": "info",
+                "message": "The import of 'dart:typed_data' is unnecessary because all of the used elements are also provided by the import of 'package:flutter/services.dart'. Try removing the import directive",
+                "path": "test/screens/directory_browser/shizuku_storage_test.dart",
+                "line": 2,
+                "column": 8,
+                "code": "unnecessary_import"
+              },
+              {
+                "severity": "info",
+                "message": "The imported package 'fake_async' isn't a dependency of the importing package. Try adding a dependency for 'fake_async' in the 'pubspec.yaml' file",
+                "path": "test/services/startup/startup_session_test.dart",
+                "line": 8,
+                "column": 8,
+                "code": "depend_on_referenced_packages"
+              },
+              {
+                "severity": "info",
+                "message": "Use interpolation to compose strings and values. Try using string interpolation to build the composite string",
+                "path": "test/tools/visual_check_setup_declaration_test.dart",
+                "line": 61,
+                "column": 33,
+                "code": "prefer_interpolation_to_compose_strings"
+              },
+              {
+                "severity": "warning",
+                "message": "The getter doesn't override an inherited getter. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 93,
+                "column": 15,
+                "code": "override_on_non_overriding_member"
+              },
+              {
+                "severity": "warning",
+                "message": "The method doesn't override an inherited method. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 57,
+                "column": 16,
+                "code": "override_on_non_overriding_member"
+              },
+              {
+                "severity": "warning",
+                "message": "The method doesn't override an inherited method. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 64,
+                "column": 16,
+                "code": "override_on_non_overriding_member"
+              },
+              {
+                "severity": "warning",
+                "message": "The method doesn't override an inherited method. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 100,
+                "column": 23,
+                "code": "override_on_non_overriding_member"
+              },
+              {
+                "severity": "warning",
+                "message": "The method doesn't override an inherited method. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "test/demos/live_dual_pane_test_support.dart",
+                "line": 66,
+                "column": 16,
+                "code": "override_on_non_overriding_member"
+              }
+            ]
+          },
+          "candidate": {
+            "trace": "work/candidate-matrix-q/large-01/warm-trace.json",
+            "cli_seconds": 54.16282900003716,
+            "commands": [
+              {
+                "seconds": 41.225513000041246,
+                "exit_code": 1,
+                "target_count": 71,
+                "quoted_command_chars": 3409
+              }
+            ],
+            "diagnostics": [
+              {
+                "severity": "info",
+                "message": "Import of a library in the 'lib/src' directory of another package. Try importing a public library that exports this library, or removing the import",
+                "path": "lib/demos/live_startup_timing_screen.dart",
+                "line": 2,
+                "column": 8,
+                "code": "implementation_imports"
+              },
+              {
+                "severity": "info",
+                "message": "The import of 'dart:async' is unnecessary because all of the used elements are also provided by the import of 'package:flutter_test/flutter_test.dart'. Try removing the import directive",
+                "path": "test/screens/text_editor/text_editor_save_mixin_test.dart",
+                "line": 1,
+                "column": 8,
+                "code": "unnecessary_import"
+              },
+              {
+                "severity": "info",
+                "message": "The import of 'dart:typed_data' is unnecessary because all of the used elements are also provided by the import of 'package:flutter/services.dart'. Try removing the import directive",
+                "path": "test/screens/directory_browser/photo_tag_open_dual_pane_test.dart",
+                "line": 4,
+                "column": 8,
+                "code": "unnecessary_import"
+              },
+              {
+                "severity": "info",
+                "message": "The import of 'dart:typed_data' is unnecessary because all of the used elements are also provided by the import of 'package:flutter/services.dart'. Try removing the import directive",
+                "path": "test/screens/directory_browser/shizuku_storage_test.dart",
+                "line": 2,
+                "column": 8,
+                "code": "unnecessary_import"
+              },
+              {
+                "severity": "info",
+                "message": "The imported package 'fake_async' isn't a dependency of the importing package. Try adding a dependency for 'fake_async' in the 'pubspec.yaml' file",
+                "path": "test/services/startup/startup_session_test.dart",
+                "line": 8,
+                "column": 8,
+                "code": "depend_on_referenced_packages"
+              },
+              {
+                "severity": "info",
+                "message": "Use interpolation to compose strings and values. Try using string interpolation to build the composite string",
+                "path": "test/tools/visual_check_setup_declaration_test.dart",
+                "line": 61,
+                "column": 33,
+                "code": "prefer_interpolation_to_compose_strings"
+              },
+              {
+                "severity": "warning",
+                "message": "The getter doesn't override an inherited getter. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 93,
+                "column": 15,
+                "code": "override_on_non_overriding_member"
+              },
+              {
+                "severity": "warning",
+                "message": "The method doesn't override an inherited method. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 57,
+                "column": 16,
+                "code": "override_on_non_overriding_member"
+              },
+              {
+                "severity": "warning",
+                "message": "The method doesn't override an inherited method. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 64,
+                "column": 16,
+                "code": "override_on_non_overriding_member"
+              },
+              {
+                "severity": "warning",
+                "message": "The method doesn't override an inherited method. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 100,
+                "column": 23,
+                "code": "override_on_non_overriding_member"
+              },
+              {
+                "severity": "warning",
+                "message": "The method doesn't override an inherited method. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "test/demos/live_dual_pane_test_support.dart",
+                "line": 66,
+                "column": 16,
+                "code": "override_on_non_overriding_member"
+              }
+            ]
+          },
+          "diagnostics_equal": true,
+          "exit_class_equal": true
+        },
+        {
+          "pair": 2,
+          "baseline": {
+            "trace": "work/corrected/l02/warm-trace.json",
+            "cli_seconds": 130.0455410000868,
+            "commands": [
+              {
+                "seconds": 40.39673350006342,
+                "exit_code": 1,
+                "target_count": 34,
+                "quoted_command_chars": 5924
+              },
+              {
+                "seconds": 35.57746689999476,
+                "exit_code": 1,
+                "target_count": 34,
+                "quoted_command_chars": 5873
+              },
+              {
+                "seconds": 39.003309100167826,
+                "exit_code": 1,
+                "target_count": 3,
+                "quoted_command_chars": 525
+              }
+            ],
+            "diagnostics": [
+              {
+                "severity": "info",
+                "message": "Import of a library in the 'lib/src' directory of another package. Try importing a public library that exports this library, or removing the import",
+                "path": "lib/demos/live_startup_timing_screen.dart",
+                "line": 2,
+                "column": 8,
+                "code": "implementation_imports"
+              },
+              {
+                "severity": "info",
+                "message": "The import of 'dart:async' is unnecessary because all of the used elements are also provided by the import of 'package:flutter_test/flutter_test.dart'. Try removing the import directive",
+                "path": "test/screens/text_editor/text_editor_save_mixin_test.dart",
+                "line": 1,
+                "column": 8,
+                "code": "unnecessary_import"
+              },
+              {
+                "severity": "info",
+                "message": "The import of 'dart:typed_data' is unnecessary because all of the used elements are also provided by the import of 'package:flutter/services.dart'. Try removing the import directive",
+                "path": "test/screens/directory_browser/photo_tag_open_dual_pane_test.dart",
+                "line": 4,
+                "column": 8,
+                "code": "unnecessary_import"
+              },
+              {
+                "severity": "info",
+                "message": "The import of 'dart:typed_data' is unnecessary because all of the used elements are also provided by the import of 'package:flutter/services.dart'. Try removing the import directive",
+                "path": "test/screens/directory_browser/shizuku_storage_test.dart",
+                "line": 2,
+                "column": 8,
+                "code": "unnecessary_import"
+              },
+              {
+                "severity": "info",
+                "message": "The imported package 'fake_async' isn't a dependency of the importing package. Try adding a dependency for 'fake_async' in the 'pubspec.yaml' file",
+                "path": "test/services/startup/startup_session_test.dart",
+                "line": 8,
+                "column": 8,
+                "code": "depend_on_referenced_packages"
+              },
+              {
+                "severity": "info",
+                "message": "Use interpolation to compose strings and values. Try using string interpolation to build the composite string",
+                "path": "test/tools/visual_check_setup_declaration_test.dart",
+                "line": 61,
+                "column": 33,
+                "code": "prefer_interpolation_to_compose_strings"
+              },
+              {
+                "severity": "warning",
+                "message": "The getter doesn't override an inherited getter. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 93,
+                "column": 15,
+                "code": "override_on_non_overriding_member"
+              },
+              {
+                "severity": "warning",
+                "message": "The method doesn't override an inherited method. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 57,
+                "column": 16,
+                "code": "override_on_non_overriding_member"
+              },
+              {
+                "severity": "warning",
+                "message": "The method doesn't override an inherited method. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 64,
+                "column": 16,
+                "code": "override_on_non_overriding_member"
+              },
+              {
+                "severity": "warning",
+                "message": "The method doesn't override an inherited method. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 100,
+                "column": 23,
+                "code": "override_on_non_overriding_member"
+              },
+              {
+                "severity": "warning",
+                "message": "The method doesn't override an inherited method. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "test/demos/live_dual_pane_test_support.dart",
+                "line": 66,
+                "column": 16,
+                "code": "override_on_non_overriding_member"
+              }
+            ]
+          },
+          "candidate": {
+            "trace": "work/candidate-matrix-q/large-02/warm-trace.json",
+            "cli_seconds": 54.11094080004841,
+            "commands": [
+              {
+                "seconds": 40.664802899817005,
+                "exit_code": 1,
+                "target_count": 71,
+                "quoted_command_chars": 3409
+              }
+            ],
+            "diagnostics": [
+              {
+                "severity": "info",
+                "message": "Import of a library in the 'lib/src' directory of another package. Try importing a public library that exports this library, or removing the import",
+                "path": "lib/demos/live_startup_timing_screen.dart",
+                "line": 2,
+                "column": 8,
+                "code": "implementation_imports"
+              },
+              {
+                "severity": "info",
+                "message": "The import of 'dart:async' is unnecessary because all of the used elements are also provided by the import of 'package:flutter_test/flutter_test.dart'. Try removing the import directive",
+                "path": "test/screens/text_editor/text_editor_save_mixin_test.dart",
+                "line": 1,
+                "column": 8,
+                "code": "unnecessary_import"
+              },
+              {
+                "severity": "info",
+                "message": "The import of 'dart:typed_data' is unnecessary because all of the used elements are also provided by the import of 'package:flutter/services.dart'. Try removing the import directive",
+                "path": "test/screens/directory_browser/photo_tag_open_dual_pane_test.dart",
+                "line": 4,
+                "column": 8,
+                "code": "unnecessary_import"
+              },
+              {
+                "severity": "info",
+                "message": "The import of 'dart:typed_data' is unnecessary because all of the used elements are also provided by the import of 'package:flutter/services.dart'. Try removing the import directive",
+                "path": "test/screens/directory_browser/shizuku_storage_test.dart",
+                "line": 2,
+                "column": 8,
+                "code": "unnecessary_import"
+              },
+              {
+                "severity": "info",
+                "message": "The imported package 'fake_async' isn't a dependency of the importing package. Try adding a dependency for 'fake_async' in the 'pubspec.yaml' file",
+                "path": "test/services/startup/startup_session_test.dart",
+                "line": 8,
+                "column": 8,
+                "code": "depend_on_referenced_packages"
+              },
+              {
+                "severity": "info",
+                "message": "Use interpolation to compose strings and values. Try using string interpolation to build the composite string",
+                "path": "test/tools/visual_check_setup_declaration_test.dart",
+                "line": 61,
+                "column": 33,
+                "code": "prefer_interpolation_to_compose_strings"
+              },
+              {
+                "severity": "warning",
+                "message": "The getter doesn't override an inherited getter. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 93,
+                "column": 15,
+                "code": "override_on_non_overriding_member"
+              },
+              {
+                "severity": "warning",
+                "message": "The method doesn't override an inherited method. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 57,
+                "column": 16,
+                "code": "override_on_non_overriding_member"
+              },
+              {
+                "severity": "warning",
+                "message": "The method doesn't override an inherited method. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 64,
+                "column": 16,
+                "code": "override_on_non_overriding_member"
+              },
+              {
+                "severity": "warning",
+                "message": "The method doesn't override an inherited method. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 100,
+                "column": 23,
+                "code": "override_on_non_overriding_member"
+              },
+              {
+                "severity": "warning",
+                "message": "The method doesn't override an inherited method. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "test/demos/live_dual_pane_test_support.dart",
+                "line": 66,
+                "column": 16,
+                "code": "override_on_non_overriding_member"
+              }
+            ]
+          },
+          "diagnostics_equal": true,
+          "exit_class_equal": true
+        },
+        {
+          "pair": 3,
+          "baseline": {
+            "trace": "work/corrected/l03/warm-trace.json",
+            "cli_seconds": 129.74259080016054,
+            "commands": [
+              {
+                "seconds": 40.65656610019505,
+                "exit_code": 1,
+                "target_count": 34,
+                "quoted_command_chars": 5924
+              },
+              {
+                "seconds": 39.9641946000047,
+                "exit_code": 1,
+                "target_count": 34,
+                "quoted_command_chars": 5873
+              },
+              {
+                "seconds": 36.214834299869835,
+                "exit_code": 1,
+                "target_count": 3,
+                "quoted_command_chars": 525
+              }
+            ],
+            "diagnostics": [
+              {
+                "severity": "info",
+                "message": "Import of a library in the 'lib/src' directory of another package. Try importing a public library that exports this library, or removing the import",
+                "path": "lib/demos/live_startup_timing_screen.dart",
+                "line": 2,
+                "column": 8,
+                "code": "implementation_imports"
+              },
+              {
+                "severity": "info",
+                "message": "The import of 'dart:async' is unnecessary because all of the used elements are also provided by the import of 'package:flutter_test/flutter_test.dart'. Try removing the import directive",
+                "path": "test/screens/text_editor/text_editor_save_mixin_test.dart",
+                "line": 1,
+                "column": 8,
+                "code": "unnecessary_import"
+              },
+              {
+                "severity": "info",
+                "message": "The import of 'dart:typed_data' is unnecessary because all of the used elements are also provided by the import of 'package:flutter/services.dart'. Try removing the import directive",
+                "path": "test/screens/directory_browser/photo_tag_open_dual_pane_test.dart",
+                "line": 4,
+                "column": 8,
+                "code": "unnecessary_import"
+              },
+              {
+                "severity": "info",
+                "message": "The import of 'dart:typed_data' is unnecessary because all of the used elements are also provided by the import of 'package:flutter/services.dart'. Try removing the import directive",
+                "path": "test/screens/directory_browser/shizuku_storage_test.dart",
+                "line": 2,
+                "column": 8,
+                "code": "unnecessary_import"
+              },
+              {
+                "severity": "info",
+                "message": "The imported package 'fake_async' isn't a dependency of the importing package. Try adding a dependency for 'fake_async' in the 'pubspec.yaml' file",
+                "path": "test/services/startup/startup_session_test.dart",
+                "line": 8,
+                "column": 8,
+                "code": "depend_on_referenced_packages"
+              },
+              {
+                "severity": "info",
+                "message": "Use interpolation to compose strings and values. Try using string interpolation to build the composite string",
+                "path": "test/tools/visual_check_setup_declaration_test.dart",
+                "line": 61,
+                "column": 33,
+                "code": "prefer_interpolation_to_compose_strings"
+              },
+              {
+                "severity": "warning",
+                "message": "The getter doesn't override an inherited getter. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 93,
+                "column": 15,
+                "code": "override_on_non_overriding_member"
+              },
+              {
+                "severity": "warning",
+                "message": "The method doesn't override an inherited method. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 57,
+                "column": 16,
+                "code": "override_on_non_overriding_member"
+              },
+              {
+                "severity": "warning",
+                "message": "The method doesn't override an inherited method. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 64,
+                "column": 16,
+                "code": "override_on_non_overriding_member"
+              },
+              {
+                "severity": "warning",
+                "message": "The method doesn't override an inherited method. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 100,
+                "column": 23,
+                "code": "override_on_non_overriding_member"
+              },
+              {
+                "severity": "warning",
+                "message": "The method doesn't override an inherited method. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "test/demos/live_dual_pane_test_support.dart",
+                "line": 66,
+                "column": 16,
+                "code": "override_on_non_overriding_member"
+              }
+            ]
+          },
+          "candidate": {
+            "trace": "work/candidate-matrix-q/large-03/warm-trace.json",
+            "cli_seconds": 57.21908110007644,
+            "commands": [
+              {
+                "seconds": 42.96869879984297,
+                "exit_code": 1,
+                "target_count": 71,
+                "quoted_command_chars": 3409
+              }
+            ],
+            "diagnostics": [
+              {
+                "severity": "info",
+                "message": "Import of a library in the 'lib/src' directory of another package. Try importing a public library that exports this library, or removing the import",
+                "path": "lib/demos/live_startup_timing_screen.dart",
+                "line": 2,
+                "column": 8,
+                "code": "implementation_imports"
+              },
+              {
+                "severity": "info",
+                "message": "The import of 'dart:async' is unnecessary because all of the used elements are also provided by the import of 'package:flutter_test/flutter_test.dart'. Try removing the import directive",
+                "path": "test/screens/text_editor/text_editor_save_mixin_test.dart",
+                "line": 1,
+                "column": 8,
+                "code": "unnecessary_import"
+              },
+              {
+                "severity": "info",
+                "message": "The import of 'dart:typed_data' is unnecessary because all of the used elements are also provided by the import of 'package:flutter/services.dart'. Try removing the import directive",
+                "path": "test/screens/directory_browser/photo_tag_open_dual_pane_test.dart",
+                "line": 4,
+                "column": 8,
+                "code": "unnecessary_import"
+              },
+              {
+                "severity": "info",
+                "message": "The import of 'dart:typed_data' is unnecessary because all of the used elements are also provided by the import of 'package:flutter/services.dart'. Try removing the import directive",
+                "path": "test/screens/directory_browser/shizuku_storage_test.dart",
+                "line": 2,
+                "column": 8,
+                "code": "unnecessary_import"
+              },
+              {
+                "severity": "info",
+                "message": "The imported package 'fake_async' isn't a dependency of the importing package. Try adding a dependency for 'fake_async' in the 'pubspec.yaml' file",
+                "path": "test/services/startup/startup_session_test.dart",
+                "line": 8,
+                "column": 8,
+                "code": "depend_on_referenced_packages"
+              },
+              {
+                "severity": "info",
+                "message": "Use interpolation to compose strings and values. Try using string interpolation to build the composite string",
+                "path": "test/tools/visual_check_setup_declaration_test.dart",
+                "line": 61,
+                "column": 33,
+                "code": "prefer_interpolation_to_compose_strings"
+              },
+              {
+                "severity": "warning",
+                "message": "The getter doesn't override an inherited getter. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 93,
+                "column": 15,
+                "code": "override_on_non_overriding_member"
+              },
+              {
+                "severity": "warning",
+                "message": "The method doesn't override an inherited method. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 57,
+                "column": 16,
+                "code": "override_on_non_overriding_member"
+              },
+              {
+                "severity": "warning",
+                "message": "The method doesn't override an inherited method. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 64,
+                "column": 16,
+                "code": "override_on_non_overriding_member"
+              },
+              {
+                "severity": "warning",
+                "message": "The method doesn't override an inherited method. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+                "line": 100,
+                "column": 23,
+                "code": "override_on_non_overriding_member"
+              },
+              {
+                "severity": "warning",
+                "message": "The method doesn't override an inherited method. Try updating this class to match the superclass, or removing the override annotation",
+                "path": "test/demos/live_dual_pane_test_support.dart",
+                "line": 66,
+                "column": 16,
+                "code": "override_on_non_overriding_member"
+              }
+            ]
+          },
+          "diagnostics_equal": true,
+          "exit_class_equal": true
+        }
+      ]
+    }
+  ],
+  "candidate_cli_result_cache": {
+    "samples": [
+      {
+        "label": "miss",
+        "seconds": 63.89023780007847,
+        "exit_code": 1,
+        "flutter_commands": 1,
+        "trace": "work\\candidate-cache-series\\miss-trace.json",
+        "stdout_log": "work\\candidate-cache-series\\miss-stdout.log",
+        "stderr_log": "work\\candidate-cache-series\\miss-stderr.log"
+      },
+      {
+        "label": "repeat",
+        "seconds": 64.65833699982613,
+        "exit_code": 1,
+        "flutter_commands": 1,
+        "trace": "work\\candidate-cache-series\\repeat-trace.json",
+        "stdout_log": "work\\candidate-cache-series\\repeat-stdout.log",
+        "stderr_log": "work\\candidate-cache-series\\repeat-stderr.log"
+      }
+    ],
+    "observed_hit": false,
+    "reason": "Both full-rules runs exited 1 with PMD executable missing and each started one Flutter command; neither produced a cache-hit message."
+  },
+  "candidate_protocol_trace": {
+    "sample": "work/candidate-trace/sample.json",
+    "initialize_to_analysis_begin_seconds": 34.279,
+    "analysis_progress_seconds": 2.796,
+    "interpretation": "Protocol event bounds only; Flutter reported interval also includes server disposal, and the trace run is excluded from the primary distribution."
+  },
+  "rejected_attempts": [
+    {
+      "group": "work/candidate-matrix",
+      "sample_count": 12,
+      "reason": "D:-spelled Flutter SDK cache paths failed on a missing deep SDK asset before analysis; these runs were excluded from comparison."
+    }
+  ],
+  "decision": "retain candidate: exact diagnostic multisets and finding exit classification match for all 12 cold/warm pairs; large workload median CLI time falls 60.6% cold and 58.4% warm while Flutter batches fall from 3 to 1; small set remains one batch and improves 12.9% cold and 12.2% warm.",
+  "artifact": {
+    "title": "Flutter analysis candidate comparison",
+    "created_on": "2026-12-24",
+    "workload_manifest": "tickets/21573/measure/input-manifests.json",
+    "cache_isolation_manifest": "tickets/21573/measure/cache-isolation.json",
+    "candidate_probe": "tools/measure_flutter_analysis.py",
+    "raw_logs": "tickets/21573/measure/work/",
+    "paths_redacted": true,
+    "diagnostic_paths": "app-relative"
+  }
+}

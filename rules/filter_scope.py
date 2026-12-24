@@ -7,6 +7,7 @@ base.py so the core base class stays focused. The host class supplies
 """
 
 import json
+import os
 import subprocess
 from collections.abc import Callable
 from pathlib import Path
@@ -90,7 +91,8 @@ class FilterScopeMixin:
     def _scoped_commands(self, cmd: list[str], extensions: tuple[str, ...] | None = None,
                          whole_project: list[str] | None = None,
                          exclude: Callable[[Path], bool] | None = None,
-                         explicit_files: list[Path] | None = None) -> list[list[str]] | None:
+                         explicit_files: list[Path] | None = None,
+                         path_base: Path | None = None) -> list[list[str]] | None:
         """Build complete commands, splitting file lists below the command limit."""
         if explicit_files is not None:
             scope = [str(path) for path in explicit_files]
@@ -107,7 +109,21 @@ class FilterScopeMixin:
                 raise ToolOutputError(f"command exceeds {MAX_COMMAND_CHARS} characters")
             return [command]
 
+        if path_base is not None:
+            scope = [self._relative_tool_path(Path(path), path_base) for path in scope]
+
         return self._file_commands(cmd, scope)
+
+    @staticmethod
+    def _relative_tool_path(path: Path, base: Path) -> str:
+        """Use a shorter cwd-relative argument and protect it from option parsing."""
+        try:
+            relative = os.path.relpath(path, base)
+        except ValueError:
+            return str(path)
+        if relative.startswith("-"):
+            relative = f".{os.sep}{relative}"
+        return relative
 
     @staticmethod
     def _file_commands(cmd: list[str], scope: list[str]) -> list[list[str]]:

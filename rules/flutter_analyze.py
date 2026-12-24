@@ -58,7 +58,9 @@ class FlutterAnalyzeRule(DartPackageRule):
     def _run_flutter_analyze(self, flutter_cmd: list[str]) -> RuleResult:
         """Execute flutter analyze and return parsed violations."""
         try:
-            commands = self._scoped_commands([*flutter_cmd, 'analyze'], ('.dart',))
+            commands = self._scoped_commands(
+                [*flutter_cmd, 'analyze'], ('.dart',), path_base=self.project_root or self.base_path
+            )
             if commands is None:
                 return self._ok([])
             violations = []
