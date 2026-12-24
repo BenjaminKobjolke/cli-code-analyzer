@@ -2,49 +2,46 @@
 
 ## Result
 
-The requested rerun did not produce a valid cache population or hit. PMD 7.17.0 and Java 17.0.2 were available, and the frozen 71-target app workload was reproduced with Flutter 3.47.4. The three attempts in the initial series, one retry after the scheduled handoff, and one fresh population retry in this run all failed because the configured `semgrep_analyze` rule reported `Semgrep failed (exit 2)`. The CLI therefore did not write its violation database. A direct scan of all 71 frozen targets succeeded under the default environment, and each planned environment override succeeded when tested alone. The combined benchmark environment returned `<ERROR: missing output>` with exit 2 both through file redirection and through the analyzer subprocess path; the environment interaction is not isolated. No cache-hit timing or savings can be claimed.
+The PMD-ready full-rules benchmark completed all three independent populations and all six repeats as genuine CLI result-cache hits. The three populations covered the same frozen 71-target Flutter workload, completed both PMD rules and Semgrep without tool failures, and wrote a result database. Each repeat printed `Using cached results (no fresh analysis)` and had a valid timing trace with zero Flutter commands.
 
-The [machine-readable artifact](flutter_result_cache_benchmark.json) records all five failed attempts, the full normalized Flutter diagnostic multiset, exits, timing boundaries, versions and frozen input hashes. None of the nine requested samples was valid; four intended samples remain unstarted. Each resumed run stopped after one failed population, as required by the plan. Raw machine-specific logs, traces and source/dependency status are in the ignored `tickets/21582/measure/` folder.
+The run-owned temporary directory caused Semgrep 1.173.0's `semgrep-core` to exit 2 on Windows with `Unix_error: The data area passed to a system call is too small. socketpair`. Re-running the direct scan with the inherited `TEMP` and `TMP` scanned all 71 targets successfully. The analyzer-only confirmation and every population and repeat then used those inherited temporary paths; the rest of the benchmark environment stayed fixed.
 
 ## Samples
 
-Each attempt launched one Flutter command for the same 71 targets and returned exit 1. The Flutter diagnostics in the three original traces were identical (one INFO, four WARNING and six additional INFO findings). The CLI JSON reported no cacheable violations and one `semgrep_analyze` failure. No cache-hit message appeared, and no SQLite cache file was created.
+| Series | Sample | Role | Outer seconds | CLI seconds | Flutter seconds | Cache hit | Exit / tool failures |
+| ---: | ---: | --- | ---: | ---: | ---: | --- | --- |
+| 1 | 1 | Population | 53.324 | 53.020 | 39.527 | No | CLI 0 / 0 |
+| 1 | 2 | Hit | 1.104 | 0.815 | — | Yes | CLI 0 / 0 |
+| 1 | 3 | Hit | 1.156 | 0.869 | — | Yes | CLI 0 / 0 |
+| 2 | 1 | Population | 47.815 | 47.539 | 34.260 | No | CLI 0 / 0 |
+| 2 | 2 | Hit | 1.252 | 0.982 | — | Yes | CLI 0 / 0 |
+| 2 | 3 | Hit | 1.240 | 0.979 | — | Yes | CLI 0 / 0 |
+| 3 | 1 | Population | 49.294 | 49.006 | 35.717 | No | CLI 0 / 0 |
+| 3 | 2 | Hit | 1.457 | 1.062 | — | Yes | CLI 0 / 0 |
+| 3 | 3 | Hit | 1.407 | 1.035 | — | Yes | CLI 0 / 0 |
 
-| Attempt | Outer seconds | CLI seconds | Flutter seconds | CLI exit | Cache hit |
-| --- | ---: | ---: | ---: | ---: | --- |
-| 1 | 89.108 | 88.728 | 72.922 | 1 | No |
-| 2 | 74.572 | 74.024 | 62.830 | 1 | No |
-| 3 | 61.223 | 60.788 | 50.740 | 1 | No |
-| Retry population (series 2) | 59.164 | 58.068 | 49.195 | 1 | No |
-| Retry population (series 3) | 59.749 | 59.461 | 51.053 | 1 | No |
+Population outer median was 49.294 s (47.815–53.324); hit outer median was 1.246 s (1.104–1.457). Population CLI median was 49.006 s (47.539–53.020); hit CLI median was 0.981 s (0.815–1.062). These samples show an observed median CLI saving of 48.026 s. Outer durations use output capture file creation-to-close timestamps; CLI durations are from the existing probe and Flutter durations are from its subprocess trace.
 
-These are unsuccessful full-rules attempts, not population samples. Across all five unsuccessful attempts, median outer duration was 61.223 seconds (range 59.164–89.108) and median CLI duration was 60.788 seconds (range 58.068–88.728). The two retries took 59.164 and 59.749 seconds outer. None of these durations is attributed to cache reuse. The run held its FVM, Pub and analyzer state in run-owned directories. It did not claim cold OS or filesystem caches.
+Each population ran one Flutter command over 71 targets and returned Flutter exit 1 for ordinary findings; the configured CLI finding policy returned exit 0. Each population's 11 normalized Flutter diagnostics matched the others. All six hits had the exact hit message and no Flutter command. The machine-readable artifact contains the full diagnostic records, all sample data, the five earlier failed attempts as history, and timing summaries. Machine-specific traces and raw logs remain in the ignored `tickets/21582/measure/` folder.
 
-## Inputs and replay
+## Inputs and limits
 
-The scratch app was checked out at `ea08be4e2465cb61dc2c98583ffb0db4bd200a38`. Its `pubspec.lock` hash was `06d83bd7d56305f409c79d0073f3f975619bb4d9460551aae2658fe7d2512f67`; the rules hash was `c0c4e8b52a7887f7dc31f89b912dc2260e4a144f58be9f61783dbeb36ef68706`. All 71 target content hashes matched the archived manifest. The analyzer checkout was `6165584fb520cffc5b08d5074c964cf7ca399b16`.
+The scratch app was checked out at `ea08be4e2465cb61dc2c98583ffb0db4bd200a38`. All 71 target hashes matched the frozen manifest. The `pubspec.lock` SHA-256 was `06d83bd7d56305f409c79d0073f3f975619bb4d9460551aae2658fe7d2512f67`; the rules SHA-256 was `c0c4e8b52a7887f7dc31f89b912dc2260e4a144f58be9f61783dbeb36ef68706`. Tool versions were Flutter 3.47.4 / Dart 3.13.3, Python 3.14.0, FVM 4.0.5, PMD 7.17.0 / Java 17.0.2 and Semgrep 1.173.0. The installed PMD bin directory was added only to benchmark child `PATH`.
 
-After Semgrep can complete successfully in the full-rules CLI, repeat from the scratch app root. Keep the environment and app root fixed, use the PMD bin directory before the inherited PATH, create one new output directory per independent series, and reuse each directory only for that series' population plus two repeats:
+Run-owned FVM, Pub and analyzer state stayed stable across all nine samples. The three series used separate fresh result-output directories; each directory was reused for its own population and two repeats. `TEMP` and `TMP` used their inherited values after the direct failure diagnosis. These are not cold Flutter or operating-system measurements. No analyzer code, rules or dependencies were changed.
+
+## Replay
+
+From the frozen scratch app root, add the existing PMD bin directory before the inherited `PATH`, set `CLI_ANALYZER_CHANGED_SINCE=e88a1901b7cc127837f0a05198c609b4ae1cb5e7`, `PYTHONHASHSEED=0`, and point `FVM_CACHE_PATH`, `PUB_CACHE` and `ANALYZER_STATE_LOCATION_OVERRIDE` to stable run-owned directories. Keep inherited `TEMP` and `TMP`; do not replace them with a run-owned temp directory on this Windows setup. Use the existing analyzer Python, `tools/measure_flutter_analysis.py`, `main.py`, and `code_analysis_rules.json`.
+
+For each independent series, make a new empty output folder. Run the existing probe command once to populate it, verify the CLI JSON has no tool failures and the result database exists, then run it twice more against the same folder with new trace paths:
 
 ```powershell
-$env:PATH = '<PMD bin directory>;' + $env:PATH
-$env:CLI_ANALYZER_CHANGED_SINCE = 'e88a1901b7cc127837f0a05198c609b4ae1cb5e7'
-$env:PYTHONHASHSEED = '0'
-$env:FVM_CACHE_PATH = '<run-owned FVM cache>'
-$env:PUB_CACHE = '<run-owned Pub cache>'
-$env:ANALYZER_STATE_LOCATION_OVERRIDE = '<run-owned analyzer state>'
-$env:TEMP = '<run-owned temp>'
-$env:TMP = $env:TEMP
-$analyzerPython = '<compatible Python interpreter>'
-$benchmarkProbe = '<analyzer checkout>\tools\measure_flutter_analysis.py'
-$analyzerMain = '<analyzer checkout>\main.py'
-$sampleTrace = '<new trace path for this invocation>'
-$seriesOutput = '<series output directory; same for its three invocations>'
 & $analyzerPython $benchmarkProbe $analyzerMain $sampleTrace --language flutter --path . --only-changed --rules code_analysis_rules.json --output $seriesOutput --format json
 ```
 
-Capture process stdout, stderr, exit, duration and the probe trace for every invocation. Count a hit only when stderr contains `Using cached results (no fresh analysis)` and the trace has zero Flutter commands. A tool failure or failed trace makes the attempt unsuccessful; do not report its duration as a cache hit.
+Count a hit only when stderr contains the exact message `Using cached results (no fresh analysis)` and the trace contains zero Flutter commands. Do not mix these CLI result-cache hits with warm Flutter executions.
 
-## Limitation
+## Historical failed attempts
 
-The blocker was `semgrep_analyze`, not PMD. The latest retry had an empty stderr file and a CLI failure record of `Semgrep failed (exit 2)`; its timing trace showed one Flutter command over 71 targets and no CLI cache hit. The failure is isolated from the frozen target content, but its environment interaction is not isolated: the direct scan and individual planned environment overrides passed, while the combined planned environment failed with `<ERROR: missing output>` through both file redirection and the analyzer subprocess. Raw diagnostic outputs and the analyzer-only reproduction are retained in the ignored run folder. The original source app also had local README and documentation changes after the archived clean snapshot, but the benchmark used a clean commit checkout and the frozen target hashes matched. Detailed local dependency fingerprints and statuses are retained in the ignored run manifest.
+The five attempts before the corrected environment diagnosis remain in the artifact. Three original attempts, one retry after a scheduled handoff, and one later population attempt all failed in `semgrep_analyze`; none wrote a result database or demonstrated a cache hit. Their durations are not included in the population or hit summaries above.

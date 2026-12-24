@@ -34,13 +34,13 @@ For context, median duration of an individual Flutter command was 45.9 s baselin
 - Scope and batching remained exact: 14 targets in one command for small runs; 71 targets in one command for candidate large runs. Baseline large runs used three batches. The candidate kept the existing command-length calculation and package-aware execution.
 - A separate candidate protocol trace measured 34.279 s from language-server initialize to analysis progress beginning and 2.796 s of analysis progress. Flutter's own reported interval starts after server initialization and includes disposal. The trace cannot separate every startup, cache-loading and analysis component and is not included in the primary distribution.
 - Two separate full-rules CLI-cache attempts each took about 64 s, exited 1 because PMD was unavailable, and launched one Flutter command. Neither showed the cache-hit message. These are misses/tool-failure observations, not CLI result-cache hits; a genuine hit remains unobserved until PMD is configured.
-- Follow-up #21582 found PMD 7.17.0, but its three full-rules attempts failed in `semgrep_analyze` (Semgrep exit 2), so the CLI suppressed cache writes. The [follow-up artifact](flutter_result_cache_benchmark.json) preserves these unsuccessful attempts; no cache-hit timing was measured.
+- Follow-up #21582 found that a run-owned Windows temp directory caused Semgrep's `semgrep-core` socketpair error. With inherited `TEMP` and `TMP`, it completed three full-rules cache populations and six genuine CLI cache hits. The [follow-up report](flutter_result_cache_benchmark.md) and [machine-readable artifact](flutter_result_cache_benchmark.json) preserve the diagnosis, earlier failed attempts and successful timings.
 
 ## Rejected attempts and decision
 
 Twelve initial candidate attempts using D:-spelled SDK cache paths failed while Flutter tried to access a nested SDK asset, before analysis. They were excluded and rerun using the Q: checkout spelling shared by the valid baseline traces. The candidate's independent analyzer state was empty at each accepted cold start and reused for its warm run. The same per-pair run-owned SDK and pub roots were retained so absolute package-config references stayed stable.
 
-Retain the relative-target candidate: all diagnostics and finding exit classifications match, target coverage is unchanged, and the 71-target speedup repeats across every cold and warm pair without a material regression in the small workload. Do not claim a CLI result-cache speedup from this run. No managed operating-system cache was labeled cold, and shared user caches, antivirus settings and scheduled tasks were not changed.
+Retain the relative-target candidate: all diagnostics and finding exit classifications match, target coverage is unchanged, and the 71-target speedup repeats across every cold and warm pair without a material regression in the small workload. The separately measured full-rules CLI result-cache series is documented below. No managed operating-system cache was labeled cold, and shared user caches, antivirus settings and scheduled tasks were not changed.
 
 ## Reproduction for app #21540
 
@@ -50,8 +50,8 @@ Use the frozen app root and the exact cache seed layout documented in `tickets/2
 $env:FVM_CACHE_PATH = '<run-owned FVM cache>'
 $env:PUB_CACHE = '<run-owned pub cache>'
 $env:ANALYZER_STATE_LOCATION_OVERRIDE = '<run-owned analyzer state>'
-$env:TEMP = '<run-owned temp>'
-$env:TMP = $env:TEMP
+# Keep the inherited TEMP and TMP values on this Windows setup.
+$env:PATH = '<PMD bin directory>;' + $env:PATH
 $env:PYTHONHASHSEED = '0'
 $analyzerPython = '<compatible Python interpreter>'
 $analyzerMain = '<absolute analyzer checkout>\main.py'
@@ -67,4 +67,4 @@ $env:CLI_ANALYZER_CHANGED_SINCE = '71e5244bcbd7db26de45323d3006125734be1729'
 & $analyzerPython $benchmarkProbe $analyzerMain $sampleTrace --language flutter --path . --only-changed --only-analyzer flutter_analyze --rules code_analysis_rules.json --format json
 ```
 
-Repeat with large workload base `e88a1901b7cc127837f0a05198c609b4ae1cb5e7`. For the separate full-rules cache experiment, omit `--only-analyzer flutter_analyze`, add `--output <fresh scratch output directory>`, and run the probe twice against the same output directory with distinct trace paths. Count a hit only when the CLI emits its cache-hit message and the trace contains zero Flutter commands. Do not mix that result with warm Flutter execution.
+Repeat with large workload base `e88a1901b7cc127837f0a05198c609b4ae1cb5e7`. For the separate full-rules cache experiment, keep the PMD bin directory ahead of inherited `PATH`, omit `--only-analyzer flutter_analyze`, add `--output <fresh scratch output directory>`, and run the probe three times against that output directory with distinct trace paths. Use a new output directory for each independent population. Count a hit only when the CLI emits `Using cached results (no fresh analysis)` and the trace contains zero Flutter commands. Do not mix that result with warm Flutter execution.
