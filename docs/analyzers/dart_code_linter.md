@@ -85,6 +85,27 @@ Or enable `auto_install` in configuration.
 | `keep_report` | boolean | false | Keep intermediate JSON report |
 | `metrics` | object | {} | Metric threshold configurations |
 
+## Filtered runs
+
+Both `--only-changed` and `--file` run this rule. The analyzer selects existing Dart files that
+survive the configured exclusions and fall inside `analyze_path`, then passes the smallest
+non-overlapping parent folders containing those files to `dart_code_linter`. It does not pass
+individual Dart files because dart_code_linter 4.4.5 on Windows accepted a file argument without
+processing it. A selected file directly under `lib` therefore scans the whole `lib` tree.
+
+Only report records for selected files become findings or update exception-baseline entries;
+unchanged neighbors scanned in the same folder and files outside the selected scope stay untouched.
+If the filtered set has no Dart file under `analyze_path`, the rule succeeds without resolving or
+installing the tool or creating a report directory. Unfiltered runs keep the existing single
+`analyze_path` target. Severity filtering and the configured report cap still apply. The result
+cache records the requested file set, not every file the linter folder scan visited.
+
+Folder scans can provide less speedup than expected when a selected file shares a large parent
+directory. Run the full analyzer after broad changes to analysis options, imports, or project
+configuration. The 4.4.5 measurement already available showed matching cyclomatic values for
+2,412 functions in `lib/widgets`; it did not measure every metric. This implementation's native
+parity coverage is recorded by the integration test when its Dart toolchain precondition is met.
+
 ### Metric Configuration
 
 Each metric supports:
@@ -155,7 +176,7 @@ Override thresholds for specific files:
 ```
 Checking dart_code_linter metrics...
 Running dart_code_linter analysis on 'lib'...
-Metrics report saved to: code_analysis_results/code_analysis/report.json
+Metrics report saved to a fresh per-batch report directory
 
 Dart Code Linter found 8 metric violation(s)
 Dart Code Linter report saved to: code_analysis_results/dart_code_linter.csv
@@ -197,5 +218,5 @@ python main.py --language dart --path ./lib --rules rules.json --output ./report
 
 - Analyzes metrics at file, class, and function levels
 - Requires `pubspec.yaml` with dart_code_linter in `dev_dependencies` for each analyzed package. When the selected root has no pubspec, package manifests are discovered below it and each package is checked; a package missing the dependency fails the analyzer and is named in the message.
-- Generates intermediate `report.json` (cleaned up by default)
+- Generates fresh intermediate reports per folder batch (cleaned up by default)
 - Uses `dart run dart_code_linter:metrics analyze` internally

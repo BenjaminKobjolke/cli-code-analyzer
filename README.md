@@ -471,7 +471,7 @@ python main.py --language flutter --path example/lib --rules example/rules.json
 
 #### Single File Filtering
 
-Use `--file` to run all project-wide analyzers but only show violations for a specific file. This is useful for quickly checking a file you just edited without limiting the analysis scope:
+Use `--file` to show violations for one file. Most project-wide analyzers keep their existing whole-project behavior, while `dart_code_linter` scans the smallest parent folder covering the selected file under its configured `analyze_path` and reports metrics only for that file. A file directly under `lib` selects the whole `lib` tree.
 
 ```bash
 # Run full project analysis but only show violations for home.dart
@@ -488,7 +488,7 @@ python main.py --language flutter --path ./lib --file ./lib/screens/home.dart -m
 
 #### Only Changed Files (git-aware)
 
-Use `--only-changed` to report violations only for files that are new or modified vs git `HEAD` (includes untracked, skips deletes). `global_exclude_paths` and the `max_lines_per_file` excludes remove files from discovery. Each project's `exclude_paths` and `exclude_patterns` also remove files from that rule's scoped tool arguments, so tools receive only files they own. Most project-wide analyzers are scoped to the remaining changed files. The rest still run on the whole tree or are skipped, and the report is filtered either way — the same mechanism as `--file`, just for many files at once.
+Use `--only-changed` to report violations only for files that are new or modified vs git `HEAD` (includes untracked, skips deletes). `global_exclude_paths` and the `max_lines_per_file` excludes remove files from discovery. Each project's `exclude_paths` and `exclude_patterns` also remove files from that rule's scoped tool arguments. `dart_code_linter` runs against the smallest parent folders covering selected Dart files under `analyze_path`, then limits findings and exception-baseline updates to the exact selected files. When no selected Dart file is inside that directory, it does not run. The folder scan can still take time when a selected file's parent contains many unchanged files, especially when the file is directly under `lib`. Other filter-incapable analyzers remain skipped; see their analyzer documentation. Run a full check after broader analyzer configuration changes.
 
 Set `CLI_ANALYZER_CHANGED_SINCE` to a commit to include tracked files changed between that commit and the working tree, along with current untracked files. This covers committed and uncommitted changes; deletions stay skipped and renames are reported by their new path. An unset or blank value keeps the usual `HEAD`-only behavior. An invalid value prints an error naming the variable and exits with code 1. The variable only affects `--only-changed`.
 

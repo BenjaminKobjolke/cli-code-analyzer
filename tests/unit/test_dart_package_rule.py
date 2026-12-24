@@ -243,7 +243,7 @@ def test_dart_code_linter_runs_from_package_and_uses_workspace_exception_path(tm
     rule = DartCodeLinterRule(_context(tmp_path, config))
     monkeypatch.setattr(rule, "_get_dart_command", lambda: ["dart"])
 
-    def run_dcl(dart_cmd):
+    def run_dcl(dart_cmd, _scope):
         report = tmp_path / "report.json"
         report.write_text(
             '{"records":[{"path":"lib/a.dart","fileMetrics":'

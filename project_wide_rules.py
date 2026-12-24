@@ -3,7 +3,7 @@
 Separated from analyzer.py to keep the orchestrator focused. PROJECT_WIDE_ANALYZERS
 maps each project-wide analyzer name to its rule class; FILTER_INCAPABLE lists the
 ones that cannot be scoped to a file subset and are skipped under --only-changed /
---file (see CodeAnalyzer.analyze).
+--file (see CodeAnalyzer.analyze). dart_code_linter is folder-scoped within analyze_path.
 """
 
 from rules import (
@@ -71,12 +71,13 @@ PROJECT_WIDE_ANALYZERS = [
 # Project-wide analyzers that cannot be meaningfully scoped to a file subset
 # (cross-file/whole-graph analysis, project/solution-based tools, or whole-suite
 # coverage). Under --only-changed / --file these are skipped rather than run over
-# the whole project. The scopeable ones (dart_analyze, flutter_analyze,
+# the whole project. dart_code_linter is excluded here because it scopes to selected
+# parent folders under analyze_path. Other scopeable rules (dart_analyze, flutter_analyze,
 # ruff_analyze, eslint_analyze, phpstan_analyze, php_cs_fixer, intelephense_analyze,
 # semgrep_analyze, and PMD) accept or filter to a file list and are scoped instead — see
 # BaseRule._scoped_commands / PMD --file-list.
 FILTER_INCAPABLE = {
-    'dart_code_linter', 'pyscn_analyze', 'svelte_check', 'tsc_analyze',
+    'pyscn_analyze', 'svelte_check', 'tsc_analyze',
     'dotnet_analyze',
     'dart_unused_files', 'dart_unused_dependencies', 'dart_import_rules',
     'php_unused_dependencies', 'python_unused_dependencies', 'javascript_unused_dependencies',
