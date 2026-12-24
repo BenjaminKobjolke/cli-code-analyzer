@@ -1,0 +1,240 @@
+{
+  "schema_version": 1,
+  "status": "blocked_no_valid_cache_population",
+  "workload": {
+    "app_head": "ea08be4e2465cb61dc2c98583ffb0db4bd200a38",
+    "changed_since": "e88a1901b7cc127837f0a05198c609b4ae1cb5e7",
+    "flutter_target_count": 71,
+    "all_target_hashes_match_frozen_manifest": true,
+    "rules_sha256": "c0c4e8b52a7887f7dc31f89b912dc2260e4a144f58be9f61783dbeb36ef68706",
+    "lock_sha256": "06d83bd7d56305f409c79d0073f3f975619bb4d9460551aae2658fe7d2512f67",
+    "package_config_regenerated_offline": true,
+    "flutter": "3.47.4",
+    "flutter_framework_revision": "9584c6713b324636289d067944a46fd6b49df14b",
+    "flutter_engine_hash": "0e228ec8c8d2abc9fcf1d053e8a40665bb859ec7",
+    "dart": "3.13.3",
+    "python": "3.14.0",
+    "fvm": "4.0.5",
+    "pmd": "7.17.0",
+    "java": "17.0.2",
+    "semgrep": "1.173.0",
+    "analyzer_head": "6165584fb520cffc5b08d5074c964cf7ca399b16"
+  },
+  "cache_protocol": {
+    "requested_series": 3,
+    "requested_samples": 9,
+    "samples_run": 5,
+    "valid_populations": 0,
+    "valid_hits": 0,
+    "required_hit_message_seen": false,
+    "sqlite_cache_files_written": 0,
+    "flutter_state": "run-owned and held stable; not an OS-cold measurement",
+    "failure_policy": "Stop after the first series could not populate because any tool failure suppresses the violation cache.",
+    "unstarted_samples": 4,
+    "latest_failure": {
+      "tool": "semgrep_analyze",
+      "semgrep_version": "1.173.0",
+      "exit_code": 2,
+      "stderr_empty": true,
+      "output": "Semgrep failed (exit 2): ",
+      "flutter_trace_commands": 1,
+      "flutter_targets": 71,
+      "cache_database_written": false
+    },
+    "diagnosis": "A 71-target direct scan succeeds under the default environment, and each planned environment override tested alone succeeds. The combined benchmark environment returns exit 2 with stdout <ERROR: missing output> both via file redirection and via the analyzer captured-subprocess path; the environment interaction is not isolated."
+  },
+  "samples": [
+    {
+      "series": 1,
+      "attempt": 1,
+      "outer_seconds": 89.108,
+      "cli_seconds": 88.728,
+      "exit_code": 1,
+      "cache_hit_message": false,
+      "flutter_command_count": 1,
+      "flutter_targets": 71,
+      "flutter_seconds": 72.922,
+      "flutter_exit_code": 1,
+      "failure": "semgrep_analyze: Semgrep failed (exit 2)",
+      "normalized_diagnostics": "shared_multiset_11",
+      "trace": "work/result-cache/series-01/trace-1.json",
+      "stdout": "work/result-cache/series-01/sample-1.stdout.json"
+    },
+    {
+      "series": 1,
+      "attempt": 2,
+      "outer_seconds": 74.572,
+      "cli_seconds": 74.024,
+      "exit_code": 1,
+      "cache_hit_message": false,
+      "flutter_command_count": 1,
+      "flutter_targets": 71,
+      "flutter_seconds": 62.83,
+      "flutter_exit_code": 1,
+      "failure": "semgrep_analyze: Semgrep failed (exit 2)",
+      "normalized_diagnostics": "shared_multiset_11",
+      "trace": "work/result-cache/series-01/trace-2.json",
+      "stdout": "work/result-cache/series-01/sample-2.stdout.json"
+    },
+    {
+      "series": 1,
+      "attempt": 3,
+      "outer_seconds": 61.223,
+      "cli_seconds": 60.788,
+      "exit_code": 1,
+      "cache_hit_message": false,
+      "flutter_command_count": 1,
+      "flutter_targets": 71,
+      "flutter_seconds": 50.74,
+      "flutter_exit_code": 1,
+      "failure": "semgrep_analyze: Semgrep failed (exit 2)",
+      "normalized_diagnostics": "shared_multiset_11",
+      "trace": "work/result-cache/series-01/trace-3.json",
+      "stdout": "work/result-cache/series-01/sample-3.stdout.json"
+    },
+    {
+      "series": 2,
+      "attempt": 1,
+      "purpose": "retry_population_after_scheduled_handoff",
+      "outer_seconds": 59.164,
+      "cli_seconds": 58.068,
+      "exit_code": 1,
+      "cache_hit_message": false,
+      "flutter_command_count": 1,
+      "flutter_targets": 71,
+      "flutter_seconds": 49.195,
+      "flutter_exit_code": 1,
+      "failure": "semgrep_analyze: Semgrep failed (exit 2)",
+      "normalized_diagnostics": "shared_multiset_11",
+      "trace": "work/result-cache/series-02/trace-1.json",
+      "stdout": "work/result-cache/series-02/sample-1.stdout.json",
+      "stderr": "work/result-cache/series-02/sample-1.stderr.txt"
+    },
+    {
+      "series": 3,
+      "attempt": 1,
+      "purpose": "scheduled_retry_population_after_semgrep_diagnosis",
+      "outer_seconds": 59.749,
+      "cli_seconds": 59.461,
+      "exit_code": 1,
+      "cache_hit_message": false,
+      "flutter_command_count": 1,
+      "flutter_targets": 71,
+      "flutter_seconds": 51.053,
+      "flutter_exit_code": 1,
+      "failure": "semgrep_analyze: Semgrep failed (exit 2)",
+      "normalized_diagnostics": "shared_multiset_11",
+      "trace": "work/result-cache/series-03/trace-2.json",
+      "stdout": "work/result-cache/series-03/sample-2.stdout.json",
+      "stderr": "work/result-cache/series-03/sample-2.stderr.txt"
+    }
+  ],
+  "timing_summary_seconds": {
+    "unsuccessful_attempt_outer_median": 61.223,
+    "unsuccessful_attempt_outer_range": [
+      59.164,
+      89.108
+    ],
+    "unsuccessful_attempt_cli_median": 60.788,
+    "unsuccessful_attempt_cli_range": [
+      58.068,
+      88.728
+    ],
+    "cache_savings": null,
+    "retry_attempt_outer_seconds": 59.164,
+    "retry_attempt_cli_seconds": 58.068,
+    "latest_retry_attempt_outer_seconds": 59.749,
+    "latest_retry_attempt_cli_seconds": 59.461
+  },
+  "normalized_diagnostic_multiset": [
+    {
+      "path": "lib/demos/live_startup_timing_screen.dart",
+      "line": 2,
+      "column": 8,
+      "severity": "INFO",
+      "code": "implementation_imports",
+      "message": "Import of a library in the 'lib/src' directory of another package. Try importing a public library that exports this library, or removing the import"
+    },
+    {
+      "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+      "line": 57,
+      "column": 16,
+      "severity": "WARNING",
+      "code": "override_on_non_overriding_member",
+      "message": "The method doesn't override an inherited method. Try updating this class to match the superclass, or removing the override annotation"
+    },
+    {
+      "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+      "line": 64,
+      "column": 16,
+      "severity": "WARNING",
+      "code": "override_on_non_overriding_member",
+      "message": "The method doesn't override an inherited method. Try updating this class to match the superclass, or removing the override annotation"
+    },
+    {
+      "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+      "line": 93,
+      "column": 15,
+      "severity": "WARNING",
+      "code": "override_on_non_overriding_member",
+      "message": "The getter doesn't override an inherited getter. Try updating this class to match the superclass, or removing the override annotation"
+    },
+    {
+      "path": "lib/screens/directory_browser_screen_live_navigation.dart",
+      "line": 100,
+      "column": 23,
+      "severity": "WARNING",
+      "code": "override_on_non_overriding_member",
+      "message": "The method doesn't override an inherited method. Try updating this class to match the superclass, or removing the override annotation"
+    },
+    {
+      "path": "test/demos/live_dual_pane_test_support.dart",
+      "line": 66,
+      "column": 16,
+      "severity": "WARNING",
+      "code": "override_on_non_overriding_member",
+      "message": "The method doesn't override an inherited method. Try updating this class to match the superclass, or removing the override annotation"
+    },
+    {
+      "path": "test/screens/directory_browser/photo_tag_open_dual_pane_test.dart",
+      "line": 4,
+      "column": 8,
+      "severity": "INFO",
+      "code": "unnecessary_import",
+      "message": "The import of 'dart:typed_data' is unnecessary because all of the used elements are also provided by the import of 'package:flutter/services.dart'. Try removing the import directive"
+    },
+    {
+      "path": "test/screens/directory_browser/shizuku_storage_test.dart",
+      "line": 2,
+      "column": 8,
+      "severity": "INFO",
+      "code": "unnecessary_import",
+      "message": "The import of 'dart:typed_data' is unnecessary because all of the used elements are also provided by the import of 'package:flutter/services.dart'. Try removing the import directive"
+    },
+    {
+      "path": "test/screens/text_editor/text_editor_save_mixin_test.dart",
+      "line": 1,
+      "column": 8,
+      "severity": "INFO",
+      "code": "unnecessary_import",
+      "message": "The import of 'dart:async' is unnecessary because all of the used elements are also provided by the import of 'package:flutter_test/flutter_test.dart'. Try removing the import directive"
+    },
+    {
+      "path": "test/services/startup/startup_session_test.dart",
+      "line": 8,
+      "column": 8,
+      "severity": "INFO",
+      "code": "depend_on_referenced_packages",
+      "message": "The imported package 'fake_async' isn't a dependency of the importing package. Try adding a dependency for 'fake_async' in the 'pubspec.yaml' file"
+    },
+    {
+      "path": "test/tools/visual_check_setup_declaration_test.dart",
+      "line": 61,
+      "column": 33,
+      "severity": "INFO",
+      "code": "prefer_interpolation_to_compose_strings",
+      "message": "Use interpolation to compose strings and values. Try using string interpolation to build the composite string"
+    }
+  ],
+  "input_status_note": "The frozen scratch checkout was clean at the recorded HEAD. The original source app had pre-existing local changes after the archived clean snapshot (README.md modified; docs/ANALYSIS_PERFORMANCE.md untracked); its HEAD and all 71 frozen target hashes matched. Full local dependency status and fingerprints are retained in the ignored run manifest."
+}

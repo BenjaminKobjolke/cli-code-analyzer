@@ -34,6 +34,7 @@ For context, median duration of an individual Flutter command was 45.9 s baselin
 - Scope and batching remained exact: 14 targets in one command for small runs; 71 targets in one command for candidate large runs. Baseline large runs used three batches. The candidate kept the existing command-length calculation and package-aware execution.
 - A separate candidate protocol trace measured 34.279 s from language-server initialize to analysis progress beginning and 2.796 s of analysis progress. Flutter's own reported interval starts after server initialization and includes disposal. The trace cannot separate every startup, cache-loading and analysis component and is not included in the primary distribution.
 - Two separate full-rules CLI-cache attempts each took about 64 s, exited 1 because PMD was unavailable, and launched one Flutter command. Neither showed the cache-hit message. These are misses/tool-failure observations, not CLI result-cache hits; a genuine hit remains unobserved until PMD is configured.
+- Follow-up #21582 found PMD 7.17.0, but its three full-rules attempts failed in `semgrep_analyze` (Semgrep exit 2), so the CLI suppressed cache writes. The [follow-up artifact](flutter_result_cache_benchmark.json) preserves these unsuccessful attempts; no cache-hit timing was measured.
 
 ## Rejected attempts and decision
 
