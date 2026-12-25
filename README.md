@@ -556,7 +556,7 @@ python main.py --language flutter --path /path/to/your/flutter/project/lib/main.
 
 The full analysis of this repository (`tools\analyze_code.bat`) uses `code_analysis_rules.json`. It skips ticket archives (`tickets/`), temporary work (`tmp/`) and virtual environments (`venv/`, `.venv/`), including nested copies.
 
-Git ignore rules and analyzer exclusions are separate: do not rely on `.gitignore` to keep a folder out of the analysis. Each enabled analyzer has its own `exclude_patterns`, so add a new folder to all of them. `semgrep_analyze` needs the plain folder name (`tmp`) instead of a path glob (`**/tmp/**`), which breaks Semgrep on Windows.
+Git ignore rules and analyzer exclusions are separate: do not rely on `.gitignore` to keep a folder out of the analysis. Each enabled analyzer has its own `exclude_patterns`, so add a new folder to all of them. `semgrep_analyze` lists plain folder names (`tmp`) here; path globs (`**/tmp/**`) work too, see [semgrep_analyze](docs/analyzers/semgrep_analyze.md#exclude-patterns).
 
 ## Configuration
 

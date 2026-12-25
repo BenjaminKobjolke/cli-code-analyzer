@@ -34,8 +34,8 @@ class SemgrepAnalyzeRule(ProjectWideRule):
             with self._bundled_config_context() as config_ref:
                 cmd = [semgrep_path, 'scan', '--json', '--metrics=off', '--quiet',
                        '--disable-version-check', '--config', config_ref]
-                for pattern in self.config.get('exclude_patterns', []):
-                    cmd.extend(['--exclude', pattern])
+                # Joined, because Windows expands a separate glob argument into extra scan targets.
+                cmd.extend(f'--exclude={pattern}' for pattern in self.config.get('exclude_patterns', []))
 
                 commands = self._scoped_commands(cmd, SEMGREP_EXTENSIONS, [str(self.base_path)])
                 if commands is None:

@@ -23,7 +23,7 @@ from tests.self_analysis_tree import (
 
 EMPTY_CPD = '<?xml version="1.0"?><pmd-cpd></pmd-cpd>'
 TOOL_RULES = [PMDDuplicatesRule, RuffAnalyzeRule, SemgrepAnalyzeRule]
-# Semgrep takes directory names only: path globs break its target resolution on Windows.
+# This config gives Semgrep bare directory names, which only Semgrep's own matcher understands.
 PATH_GLOB_RULES = [PMDDuplicatesRule, RuffAnalyzeRule]
 
 

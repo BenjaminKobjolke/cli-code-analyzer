@@ -30,7 +30,22 @@ Semgrep runs natively on Windows (no WSL/Docker needed) since the Fall 2025 rele
 |--------|------|---------|-------------|
 | `enabled` | bool | `true` | Enable/disable the analyzer |
 | `config` | string \| null | `null` | Semgrep `--config` value. `null` = bundled `semgrep_rules/` directory. Accepts a path (relative to `--path` or absolute) to a YAML file/directory, or a semgrep registry ref like `"p/default"` (needs network) |
-| `exclude_patterns` | array | see above | Passed to semgrep as `--exclude`. Use **simple name globs** (`venv`, `*.g.dart`), matched against file/directory names — NOT path globs. `**/venv/**`-style patterns break semgrep's target resolution on Windows (it starts scanning `venv\..`, i.e. the whole project) |
+| `exclude_patterns` | array | see above | Name globs (`venv`, `*.g.dart`) or path globs (`**/venv/**`), each passed to semgrep as `--exclude=<pattern>`. See [Exclude patterns](#exclude-patterns) |
+
+### Exclude patterns
+
+In a full scan semgrep itself matches the patterns, relative to `--path`:
+
+| Pattern | Skips in a full scan |
+|---------|----------------------|
+| `tickets/**` | The `tickets` folder at the root only |
+| `**/tickets/**`, `**/tickets` or `tickets` | Every `tickets` folder, at the root and nested |
+| `*.g.dart` | Matching files in every folder |
+
+Under `--file` / `--only-changed` semgrep receives explicit files and does not apply its excludes to
+them. The analyzer's shared file matcher filters the files first, with two differences: `tickets/**`
+also skips nested `tickets` folders, and `tickets` and `**/tickets` do not skip a folder's files. Use
+`**/tickets/**` to skip a folder everywhere in both modes.
 
 ### PHP rule options
 
