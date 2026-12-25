@@ -1,0 +1,12 @@
+{
+  "entries": [
+    {
+      "file": "example/python/src/user_service.py",
+      "function": null,
+      "metric": "lines",
+      "rule": "max_lines_per_file",
+      "value": 428
+    }
+  ],
+  "version": 1
+}
