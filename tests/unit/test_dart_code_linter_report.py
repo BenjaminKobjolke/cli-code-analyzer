@@ -26,6 +26,7 @@ def test_loads_valid_report_and_normalizes_windows_path(tmp_path: Path) -> None:
 @pytest.mark.parametrize("data", [
     {}, {"records": None}, {"records": [{}]}, {"records": [{"path": "a.dart", "fileMetrics": "bad"}]},
     {"records": [_record("a.dart", "nan")]}, {"records": [_record("a.dart", float("inf"))]},
+    {"records": ["a.dart"]}, {"records": [_record(" ")]}, {"records": [_record("a.dart", True)]},
 ])
 def test_rejects_malformed_or_untrustworthy_report_shapes(tmp_path: Path, data: dict) -> None:
     report = tmp_path / "report.json"

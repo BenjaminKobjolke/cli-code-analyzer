@@ -52,8 +52,8 @@ def select_analysis_scope(
     selected: set[Path] = set()
     for candidate in candidates:
         path = candidate.resolve()
-        if (path.suffix.lower() == ".dart" and not path.name.endswith(GENERATED_SUFFIXES)
-                and path.is_relative_to(root)):
+        is_measured = path.suffix.lower() == ".dart" and not path.name.endswith(GENERATED_SUFFIXES)
+        if is_measured and path.is_relative_to(root):
             selected.add(path)
 
     directories: list[Path] = []

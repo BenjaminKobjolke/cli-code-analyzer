@@ -82,12 +82,14 @@ def write_metrics_csv(
 
 
 def _parse_record(value: object, index: int, report_path: Path) -> MetricsRecord:
-    if not isinstance(value, dict) or not isinstance(value.get("path"), str) or not value["path"].strip():
+    record = value if isinstance(value, dict) else {}
+    path = record.get("path")
+    if not isinstance(path, str) or not path.strip():
         raise ValueError(f"invalid record {index} in {report_path}: path must be a non-empty string")
-    file_metrics = _parse_metrics(value.get("fileMetrics", []), f"record {index} fileMetrics", report_path)
-    classes = _parse_named_metrics(value.get("classes", {}), f"record {index} classes", report_path)
-    functions = _parse_named_metrics(value.get("functions", {}), f"record {index} functions", report_path)
-    return MetricsRecord(value["path"].replace("\\", "/"), file_metrics, classes, functions)
+    file_metrics = _parse_metrics(record.get("fileMetrics", []), f"record {index} fileMetrics", report_path)
+    classes = _parse_named_metrics(record.get("classes", {}), f"record {index} classes", report_path)
+    functions = _parse_named_metrics(record.get("functions", {}), f"record {index} functions", report_path)
+    return MetricsRecord(path.replace("\\", "/"), file_metrics, classes, functions)
 
 
 def _parse_named_metrics(value: object, context: str, report_path: Path) -> tuple[tuple[str, tuple[MetricMeasurement, ...]], ...]:
@@ -109,8 +111,8 @@ def _parse_metrics(value: object, context: str, report_path: Path) -> tuple[Metr
         if not isinstance(item, dict) or not isinstance(item.get("metricsId"), str):
             raise ValueError(f"invalid metric in {context} ({report_path})")
         number = item.get("value")
-        if (isinstance(number, bool) or not isinstance(number, (int, float))
-                or not math.isfinite(number)):
+        is_number = isinstance(number, (int, float)) and not isinstance(number, bool)
+        if not is_number or not math.isfinite(number):
             raise ValueError(f"invalid numeric value in {context} ({report_path})")
         parsed.append(MetricMeasurement(item["metricsId"], number))
     return tuple(parsed)

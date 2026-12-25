@@ -109,7 +109,8 @@ class DartCodeLinterRule(DartPackageRule):
                 self._collect_batches(dart_cmd, command_paths, report_parent, allow_blank=narrowed), package_root)
             selected = set(scope.files) if scope.filtered and scope.files is not None else None
             reported = {canonical_report_path(record.path, package_root) for record in records}
-            if narrowed and selected is not None and not selected <= reported:
+            missing = (selected or set()) - reported
+            if narrowed and missing:
                 # The linter also exits 0 when it found no files, so only a full run proves an exclusion.
                 self.logger.info("Selected files are missing from the folder report; checking the full analyze_path")
                 records = merge_metrics_records(
@@ -166,7 +167,8 @@ class DartCodeLinterRule(DartPackageRule):
                     raise ValueError(
                         f"dart_code_linter did not generate a fresh report.json (exit {result.returncode})"
                     )
-                if allow_blank and result.returncode == 0 and report_json.stat().st_size == 0:
+                blank_success = result.returncode == 0 and report_json.stat().st_size == 0
+                if allow_blank and blank_success:
                     continue  # its JSON reporter writes nothing when there are no records
                 records = load_metrics_records(report_json)
                 if result.returncode == 3 and not records:
