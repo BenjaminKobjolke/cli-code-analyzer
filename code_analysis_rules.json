@@ -4,7 +4,7 @@
     "enabled": true,
     "warning": 300,
     "error": 500,
-    "exclude_patterns": ["venv/**", "__pycache__/**", "*.pyc", ".git/**"],
+    "exclude_patterns": ["venv/**", "__pycache__/**", "*.pyc", ".git/**", "**/tickets/**", "**/tmp/**"],
     "exceptions": [
       {"file": "example/**", "warning": 500, "error": 600}
     ]
@@ -13,7 +13,7 @@
     "enabled": true,
     "minimum_tokens": 100,
     "exclude_patterns": {
-      "python": ["venv/**", "__pycache__/**", "*.pyc", ".git/**"]
+      "python": ["venv/**", "__pycache__/**", "*.pyc", ".git/**", "**/tickets/**", "**/tmp/**"]
     }
   },
   "ruff_analyze": {
@@ -33,7 +33,7 @@
       "RUF"
     ],
     "ignore": [],
-    "exclude_patterns": ["venv", "__pycache__", ".git", ".venv", "node_modules", "build", "dist", "example"]
+    "exclude_patterns": ["venv", "__pycache__", ".git", ".venv", "node_modules", "build", "dist", "example", "**/tickets/**", "**/tmp/**"]
   },
   "phpstan_analyze": {
     "enabled": false,
@@ -70,6 +70,6 @@
   "semgrep_analyze": {
     "enabled": true,
     "config": null,
-    "exclude_patterns": ["venv", ".venv", "__pycache__", ".git", "example"]
+    "exclude_patterns": ["venv", ".venv", "__pycache__", ".git", "example", "tickets", "tmp"]
   }
 }
