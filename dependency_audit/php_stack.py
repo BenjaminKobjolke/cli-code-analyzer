@@ -1,5 +1,6 @@
 """PHP dependency auditing through Composer's lock-aware commands."""
 
+import subprocess
 from functools import cache
 from pathlib import Path
 from urllib.parse import quote
@@ -37,8 +38,10 @@ def _locked_versions(lock: dict[str, object]) -> dict[str, str]:
     return versions
 
 
-def parse_composer_audit(text: str, lock: dict[str, object]) -> list[Advisory]:
-    data = parse_json(text, "composer audit")
+def parse_composer_audit(
+    source: str | subprocess.CompletedProcess[str], lock: dict[str, object]
+) -> list[Advisory]:
+    data = parse_json(source, "composer audit")
     if not isinstance(data, dict) or "advisories" not in data:
         raise AuditToolError("composer audit returned JSON without advisories")
     versions = _locked_versions(lock)
@@ -78,7 +81,7 @@ def audit(checkout: Path, report: AuditReport) -> None:
             accepted=tuple(range(256)),
         )
         if result.returncode != 0 or result.stdout.strip():
-            parsed = parse_composer_audit(result.stdout, lock)
+            parsed = parse_composer_audit(result, lock)
             report.advisories.extend(parsed)
 
             @cache

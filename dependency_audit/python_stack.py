@@ -1,6 +1,7 @@
 """Python dependency auditing using uv and pip-audit."""
 
 import re
+import subprocess
 import tempfile
 from functools import cache
 from pathlib import Path
@@ -13,7 +14,13 @@ from packaging.utils import (
 )
 from packaging.version import Version
 
-from dependency_audit.command import AuditToolError, parse_json, resolve_tool, run_tool
+from dependency_audit.command import (
+    AuditToolError,
+    parse_json,
+    resolve_tool,
+    run_tool,
+    run_tool_result,
+)
 from dependency_audit.models import (
     Advisory,
     AuditReport,
@@ -32,8 +39,8 @@ LOCK_FILE = "uv.lock"
 ECOSYSTEM = Ecosystem.PYTHON
 
 
-def parse_pip_audit(text: str) -> list[Advisory]:
-    data = parse_json(text, "pip-audit")
+def parse_pip_audit(source: str | subprocess.CompletedProcess[str]) -> list[Advisory]:
+    data = parse_json(source, "pip-audit")
     results: list[Advisory] = []
     for dependency in data.get("dependencies", []):
         for vulnerability in dependency.get("vulns", []):
@@ -70,10 +77,10 @@ def audit(checkout: Path, report: AuditReport) -> None:
             requirements = Path(directory) / "requirements.txt"
             run_tool([uv, "export", "--frozen", "--no-hashes", "--no-emit-project",
                       "--format", "requirements-txt", "-o", str(requirements)], checkout)
-            output = run_tool([uvx, "pip-audit", "-r", str(requirements), "--no-deps",
-                               "--disable-pip", "--format", "json", "--progress-spinner", "off"],
-                              checkout, accepted=(0, 1))
-            report.advisories.extend(parse_pip_audit(output))
+            result = run_tool_result([uvx, "pip-audit", "-r", str(requirements), "--no-deps",
+                                      "--disable-pip", "--format", "json", "--progress-spinner", "off"],
+                                     checkout, accepted=(0, 1))
+            report.advisories.extend(parse_pip_audit(result))
             advisories = report.advisories[:]
 
             @cache

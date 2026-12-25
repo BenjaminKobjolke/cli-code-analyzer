@@ -8,11 +8,12 @@ from pathlib import Path
 import pytest
 
 from dependency_audit import run_dependency_audit
-from dependency_audit.command import AuditToolError, parse_json
+from dependency_audit.command import AuditToolError
 from dependency_audit.dart_stack import is_flutter_project
 from dependency_audit.models import AuditReport, Ecosystem, StackError
 from dependency_audit.php_stack import audit as audit_php
 from dependency_audit.php_stack import parse_composer_audit, parse_composer_outdated
+from dependency_audit.python_stack import audit as audit_python
 from dependency_audit.python_stack import parse_pip_audit, parse_uv_tree
 
 
@@ -89,14 +90,6 @@ def test_parse_composer_outdated_accepts_empty_array_and_rejects_unexpected_arra
         parse_composer_outdated([{"x": 1}])
 
 
-def test_parse_json_accepts_complete_arrays_and_keeps_banner_support():
-    assert parse_json("[]", "composer outdated") == []
-    assert parse_json('Composer banner\n{"packages": []}', "dart pub outdated") == {"packages": []}
-    for text in ("", "garbage"):
-        with pytest.raises(AuditToolError, match="did not return JSON"):
-            parse_json(text, "composer outdated")
-
-
 def test_composer_audit_accepts_empty_stdout_for_empty_lock(tmp_path, monkeypatch):
     (tmp_path / "composer.lock").write_text(
         '{"packages": [], "packages-dev": []}', encoding="utf-8"
@@ -122,7 +115,11 @@ def test_composer_audit_accepts_empty_stdout_for_empty_lock(tmp_path, monkeypatc
 
 @pytest.mark.parametrize(
     "returncode,stdout,error_message",
-    [(1, "", "composer audit did not return JSON"), (0, "garbage", "composer audit did not return JSON")],
+    [
+        (1, "", "composer audit did not return JSON (exit code 1): connection refused"),
+        (0, "garbage", "composer audit did not return JSON (exit code 0): connection refused"),
+        (0, '{"advisories": ', "composer audit returned invalid JSON (exit code 0): connection refused"),
+    ],
 )
 def test_composer_audit_still_reports_failure_or_garbage(
     tmp_path, monkeypatch, returncode, stdout, error_message
@@ -133,7 +130,9 @@ def test_composer_audit_still_reports_failure_or_garbage(
     monkeypatch.setattr("dependency_audit.php_stack.resolve_tool", lambda _name: "composer")
     monkeypatch.setattr(
         "dependency_audit.php_stack.run_tool_result",
-        lambda command, *_args, **_kwargs: subprocess.CompletedProcess(command, returncode, stdout, ""),
+        lambda command, *_args, **_kwargs: subprocess.CompletedProcess(
+            command, returncode, stdout, "connection refused\n"
+        ),
     )
     monkeypatch.setattr("dependency_audit.php_stack.run_tool", lambda *_args, **_kwargs: "[]")
 
@@ -141,6 +140,74 @@ def test_composer_audit_still_reports_failure_or_garbage(
     audit_php(tmp_path, report)
 
     assert [error.message for error in report.errors] == [error_message]
+
+
+def _stub_release_check(monkeypatch, stack):
+    monkeypatch.setattr(
+        f"dependency_audit.{stack}.with_release_evidence", lambda advisories, _release: advisories
+    )
+
+
+def test_composer_audit_reports_findings_despite_nonzero_exit(tmp_path, monkeypatch):
+    (tmp_path / "composer.lock").write_text(
+        '{"packages": [{"name": "vendor/pkg", "version": "1.0"}]}', encoding="utf-8"
+    )
+    stdout = json.dumps({"advisories": {"vendor/pkg": [{"advisoryId": "GHSA-1"}]}})
+    _stub_release_check(monkeypatch, "php_stack")
+    monkeypatch.setattr("dependency_audit.php_stack.resolve_tool", lambda _name: "composer")
+    monkeypatch.setattr(
+        "dependency_audit.php_stack.run_tool_result",
+        lambda command, *_args, **_kwargs: subprocess.CompletedProcess(command, 1, stdout, "a warning"),
+    )
+    monkeypatch.setattr("dependency_audit.php_stack.run_tool", lambda *_args, **_kwargs: "[]")
+
+    report = AuditReport()
+    audit_php(tmp_path, report)
+
+    assert [(item.package, item.id) for item in report.advisories] == [("vendor/pkg", "GHSA-1")]
+    assert report.errors == []
+
+
+def _audit_python(monkeypatch, checkout, returncode, stdout):
+    _stub_release_check(monkeypatch, "python_stack")
+    monkeypatch.setattr("dependency_audit.python_stack.resolve_tool", lambda name: name)
+    monkeypatch.setattr(
+        "dependency_audit.python_stack.run_tool_result",
+        lambda command, *_args, **_kwargs: subprocess.CompletedProcess(
+            command, returncode, stdout, "connection refused\n"
+        ),
+    )
+    monkeypatch.setattr(
+        "dependency_audit.python_stack.run_tool", lambda *_args, **_kwargs: "root v1.0\npydantic v1.0 (latest: v2.0)"
+    )
+    report = AuditReport()
+    audit_python(checkout, report)
+    return report
+
+
+@pytest.mark.parametrize("returncode", [0, 1])
+@pytest.mark.parametrize(
+    "stdout,prefix",
+    [("", "pip-audit did not return JSON"), ('{"dependencies": ', "pip-audit returned invalid JSON")],
+)
+def test_pip_audit_failure_keeps_diagnostics_and_outdated_check(
+    tmp_path, monkeypatch, returncode, stdout, prefix
+):
+    report = _audit_python(monkeypatch, tmp_path, returncode, stdout)
+
+    assert report.errors == [
+        StackError(Ecosystem.PYTHON, f"{prefix} (exit code {returncode}): connection refused")
+    ]
+    assert [item.package for item in report.outdated] == ["pydantic"]
+
+
+def test_pip_audit_reports_findings_with_exit_one(tmp_path, monkeypatch):
+    stdout = json.dumps({"dependencies": [{"name": "jinja2", "version": "3.1.3", "vulns": [{"id": "GHSA-1"}]}]})
+
+    report = _audit_python(monkeypatch, tmp_path, 1, stdout)
+
+    assert [(item.package, item.id) for item in report.advisories] == [("jinja2", "GHSA-1")]
+    assert report.errors == []
 
 
 def test_composer_outdated_tool_failure_is_reported(tmp_path, monkeypatch):
@@ -182,10 +249,13 @@ def test_run_dependency_audit_keeps_other_stacks_when_composer_missing(tmp_path,
         return name
 
     monkeypatch.setattr("dependency_audit.python_stack.resolve_tool", resolve)
-    monkeypatch.setattr("dependency_audit.python_stack.run_tool", lambda *args, **kwargs: (
-        '{"dependencies":[{"name":"jinja2","version":"3.1.3","vulns":[{"id":"GHSA-1","fix_versions":["3.1.4"],"description":"issue"}]}]}'
-        if "pip-audit" in str(args[0]) else "pydantic v1.0 (latest: v2.0)"
+    monkeypatch.setattr(
+        "dependency_audit.python_stack.run_tool", lambda *_args, **_kwargs: "pydantic v1.0 (latest: v2.0)"
+    )
+    monkeypatch.setattr("dependency_audit.python_stack.run_tool_result", lambda command, *_args, **_kwargs: (
+        subprocess.CompletedProcess(command, 1, '{"dependencies":[{"name":"jinja2","version":"3.1.3","vulns":[{"id":"GHSA-1","fix_versions":["3.1.4"],"description":"issue"}]}]}', "")
     ))
+    _stub_release_check(monkeypatch, "python_stack")
     monkeypatch.setattr("dependency_audit.php_stack.resolve_tool", resolve)
 
     report = []

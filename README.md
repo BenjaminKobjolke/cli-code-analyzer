@@ -200,6 +200,11 @@ and latest version. Error entries include ecosystem and message. The command ret
 printing JSON, including when a stack reports an error; it returns 2 when the path is missing or
 is not a directory. It writes no files into the checkout.
 
+When Composer's advisory check or `pip-audit` prints no usable JSON, the error message names the
+exit code and the last meaningful stderr line, as one line of at most 200 characters, for example
+`composer audit did not return JSON (exit code 1): connection refused`. With an empty stderr the
+message ends after the exit code. Only the message text varies; the JSON shape stays the same.
+
 ## Most Complex Function
 
 Report the single function with the highest cyclomatic complexity in a list of changed source

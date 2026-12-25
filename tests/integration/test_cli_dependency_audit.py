@@ -4,6 +4,7 @@ import json
 import os
 import subprocess
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
@@ -23,17 +24,33 @@ COMPOSER_OUTDATED = json.dumps({"locked": [{
 }]})
 
 
+@dataclass(frozen=True)
+class AuditFailure:
+    """What the fake Composer and pip-audit advisory commands return when they fail."""
+
+    exit_code: int
+    stdout: str = ""
+
+    def script_lines(self) -> str:
+        output = f"echo {self.stdout}\n" if self.stdout else ""
+        redirected = "echo curl error 7: Could not connect to server>&2\n"
+        if os.name == "nt":
+            return f"{output}{redirected}echo audit [--no-dev]>&2\nexit /b {self.exit_code}\n"
+        return f"{output}{redirected}echo 'audit [--no-dev]'>&2\nexit {self.exit_code}\n"
+
+
 def _write_fake_tools(
     bin_dir: Path, *, broken_composer: bool = False, empty_composer: bool = False,
-    fvm_pinned: bool = False,
+    fvm_pinned: bool = False, audit_failure: AuditFailure | None = None,
 ) -> None:
     if os.name == "nt":
         scripts = {
-            "uv.bat": '@echo off\nif "%1"=="export" (echo requirements>%8 & exit /b 0)\necho root v1.0\necho └── python_pkg v1.0 (latest: v2.0)\n',
-            "uvx.bat": f'@echo off\necho {PIP_AUDIT}\n',
+            "uv.bat": '@echo off\nif not "%1"=="export" goto tree\necho requirements>%8\nexit /b 0\n:tree\necho root v1.0\necho └── python_pkg v1.0 (latest: v2.0)\n',
+            "uvx.bat": "@echo off\n" + (audit_failure.script_lines() if audit_failure else f"echo {PIP_AUDIT}\n"),
             "composer.bat": (
                 '@echo off\nif "%1"=="audit" (\n'
-                + ('echo invalid json\nexit /b 1\n' if broken_composer else
+                + (audit_failure.script_lines() if audit_failure else
+                   'echo invalid json\nexit /b 1\n' if broken_composer else
                    'exit /b 0\n' if empty_composer else f'echo {COMPOSER_AUDIT}\nexit /b 0\n')
                 + (')\necho []\n' if empty_composer else f')\necho {COMPOSER_OUTDATED}\n')
             ),
@@ -47,10 +64,13 @@ def _write_fake_tools(
         return
     scripts = {
         "uv": "#!/bin/sh\nif [ \"$1\" = export ]; then echo requirements > \"$8\"; exit 0; fi\nprintf '%s\\n' 'root v1.0' '└── python_pkg v1.0 (latest: v2.0)'\n",
-        "uvx": f"#!/bin/sh\nprintf '%s\\n' '{PIP_AUDIT}'\n",
+        "uvx": "#!/bin/sh\n" + (
+            audit_failure.script_lines() if audit_failure else f"printf '%s\\n' '{PIP_AUDIT}'\n"
+        ),
         "composer": (
             "#!/bin/sh\nif [ \"$1\" = audit ]; then\n"
-            + ("echo 'invalid json'; exit 1\n" if broken_composer else
+            + (audit_failure.script_lines() if audit_failure else
+               "echo 'invalid json'; exit 1\n" if broken_composer else
                "exit 0\n" if empty_composer else f"printf '%s\\n' '{COMPOSER_AUDIT}'; exit 0\n")
             + ("fi\nprintf '%s\\n' '[]'\n" if empty_composer else
                f"fi\nprintf '%s\\n' '{COMPOSER_OUTDATED}'\n")
@@ -68,7 +88,7 @@ def _write_fake_tools(
 
 def _checkout(
     tmp_path: Path, *, broken_composer: bool = False, empty_composer: bool = False,
-    fvm_pinned: bool = False,
+    fvm_pinned: bool = False, audit_failure: AuditFailure | None = None,
 ) -> tuple[Path, dict[str, int]]:
     checkout = tmp_path / "checkout"
     checkout.mkdir()
@@ -83,7 +103,7 @@ def _checkout(
     bin_dir.mkdir()
     _write_fake_tools(
         bin_dir, broken_composer=broken_composer, empty_composer=empty_composer,
-        fvm_pinned=fvm_pinned,
+        fvm_pinned=fvm_pinned, audit_failure=audit_failure,
     )
     return checkout, {str(file): file.stat().st_mtime_ns for file in checkout.iterdir()}
 
@@ -110,6 +130,23 @@ def test_cli_audits_stacks_emits_json_and_leaves_checkout_unchanged(tmp_path, br
     if broken_composer:
         assert any(item["ecosystem"] == "php" for item in data["errors"])
     assert "python issue" not in result.stderr
+    assert {str(file): file.stat().st_mtime_ns for file in checkout.iterdir()} == before
+
+
+@pytest.mark.parametrize("failure", [AuditFailure(1), AuditFailure(0, "garbage")])
+def test_cli_reports_tool_diagnostics_when_audits_return_no_json(tmp_path, failure):
+    checkout, before = _checkout(tmp_path, audit_failure=failure)
+    result = _run_audit(checkout, tmp_path / "bin")
+
+    assert result.returncode == 0, result.stderr
+    data = json.loads(result.stdout)
+    assert set(data) == {"advisories", "outdated", "errors"}
+    detail = f"did not return JSON (exit code {failure.exit_code}): curl error 7: Could not connect to server"
+    assert sorted(data["errors"], key=lambda error: error["ecosystem"]) == [
+        {"ecosystem": "php", "message": f"composer audit {detail}"},
+        {"ecosystem": "python", "message": f"pip-audit {detail}"},
+    ]
+    assert {item["package"] for item in data["outdated"]} == {"python_pkg", "vendor/pkg", "dart_pkg"}
     assert {str(file): file.stat().st_mtime_ns for file in checkout.iterdir()} == before
 
 
