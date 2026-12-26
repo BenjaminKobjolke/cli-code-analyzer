@@ -631,13 +631,17 @@ the wrong side of **No God Classes**.
   fields.
 
 # Version
-10
+11
 
 Increase this version number whenever this rule file changes.
 
 # Python Rules (uv)
 
 See `COMMON_RULES.md` for rules that apply to all languages.
+
+These rules cover Python projects with project-level dependencies and setup. For standalone
+helpers that run directly, including scripts with inline uv metadata in a docs and skills
+repository, apply `python/STANDALONE_SCRIPTS.md` instead.
 
 ## Optional rule files
 
