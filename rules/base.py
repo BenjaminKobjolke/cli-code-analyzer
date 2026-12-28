@@ -3,7 +3,6 @@ Base rule class for all code analysis rules
 """
 
 import contextlib
-import shutil
 import subprocess
 import sys
 import threading
@@ -15,6 +14,8 @@ from typing import Any
 from logger import Logger
 from models import LogLevel, RuleResult, RuleStatus, Severity, Violation
 from rules.context import RuleContext, ToolPathResolver
+from rules.dart_sdk_selection import SdkTool, resolve_sdk_command
+from rules.dart_utils import find_enclosing_dart_package
 from rules.exception_growth import ExceptionGrowthMixin
 from rules.filter_scope import FilterScopeMixin
 from rules.process_utils import kill_process_tree
@@ -220,31 +221,20 @@ class BaseRule(FilterScopeMixin, ViolationReportMixin, ExceptionGrowthMixin, ABC
         return self._tool_paths.resolve(tool_name, settings_name)
 
     def _find_pubspec(self) -> Path | None:
-        """Find pubspec.yaml in base_path or parent, return containing dir."""
-        pubspec_path = self.base_path / 'pubspec.yaml'
-        if not pubspec_path.exists():
-            pubspec_path = self.base_path.parent / 'pubspec.yaml'
-        if not pubspec_path.exists():
-            return None
-        return pubspec_path.parent
+        """Find the package containing the working directory."""
+        return find_enclosing_dart_package(self.base_path)
 
-    def _is_fvm_project(self) -> bool:
-        """Check if project uses FVM (Flutter Version Management)."""
-        project_root = self._find_pubspec() or self.base_path
-        if not project_root:
-            return False
-        return (project_root / '.fvmrc').exists() or (project_root / '.fvm').is_dir()
+    def _sdk_working_directory(self) -> Path | None:
+        return self.base_path
+
+    def _get_sdk_command(self, tool: SdkTool) -> list[str]:
+        selected = resolve_sdk_command(tool, self._sdk_working_directory(), self._tool_paths)
+        return selected.command() if selected else []
 
     def _get_flutter_command(self) -> list[str]:
         """Get flutter command, using FVM prefix if detected."""
-        if self._is_fvm_project() and shutil.which('fvm'):
-            return ['fvm', 'flutter']
-        path = self._get_tool_path('flutter')
-        return [path] if path else []
+        return self._get_sdk_command(SdkTool.FLUTTER)
 
     def _get_dart_command(self) -> list[str]:
         """Get dart command, using FVM prefix if detected."""
-        if self._is_fvm_project() and shutil.which('fvm'):
-            return ['fvm', 'dart']
-        path = self._get_tool_path('dart')
-        return [path] if path else []
+        return self._get_sdk_command(SdkTool.DART)

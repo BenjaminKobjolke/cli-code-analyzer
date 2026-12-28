@@ -2,9 +2,15 @@
 
 import os
 import sqlite3
+from pathlib import Path
+
+import pytest
 
 from analyzer_fingerprint import compute_analyzer_hash
-from models import Severity, Violation
+from cache_inputs import CacheInputs, capture_cache_inputs
+from config import Config
+from exception_baseline import baseline_path_for
+from models import LogLevel, Severity, Violation
 from violation_cache import ViolationCache
 
 RULES_HASH = "hash-1"
@@ -75,6 +81,25 @@ def test_invalid_when_file_modified(tmp_path):
     assert not cache.is_valid(60, RULES_HASH,
                               current_files=_current_files(proj),
                               base_path=str(proj))
+
+
+@pytest.mark.parametrize("change", ["edit", "touch", "restored_mtime"])
+def test_invalid_when_covered_subset_omits_modified_source(tmp_path: Path, change: str) -> None:
+    proj = _make_project(tmp_path)
+    older = proj / "b.py"
+    newer = proj / "a.py"
+    _touch_future(newer, seconds_ahead=120)
+    previous_mtime = older.stat().st_mtime_ns
+    cache = _save_cache(tmp_path, proj, scope_files={"a.py"})
+
+    if change != "touch":
+        older.write_text("print('c')\n")
+    timestamp = previous_mtime if change == "restored_mtime" else previous_mtime + 1_000_000_000
+    os.utime(older, ns=(timestamp, timestamp))
+
+    assert older.stat().st_mtime_ns < newer.stat().st_mtime_ns
+    assert cache.covers({"a.py"})
+    assert not cache.is_valid(720, RULES_HASH, _current_files(proj), str(proj))
 
 
 def test_invalid_when_file_added(tmp_path):
@@ -164,12 +189,21 @@ def test_invalid_when_newest_mtime_missing(tmp_path):
 
 
 def test_valid_without_current_files_keeps_old_behavior(tmp_path):
-    """No file list supplied -> only age + rules hash are checked."""
+    """Low-level callers can still check age, rules and analyzer code without discovery."""
     proj = _make_project(tmp_path)
     cache = _save_cache(tmp_path, proj)
     _touch_future(proj / "a.py")
 
     assert cache.is_valid(60, RULES_HASH)
+
+
+def test_unknown_file_paths_do_not_match_empty_discovery(tmp_path: Path) -> None:
+    cache = ViolationCache(tmp_path / "cache.db")
+    cache.save([], RULES_HASH, ["python"], str(tmp_path))
+
+    assert not cache.is_valid(60, RULES_HASH, [], str(tmp_path))
+    cache.save([], RULES_HASH, ["python"], str(tmp_path), [])
+    assert cache.is_valid(60, RULES_HASH, [], str(tmp_path))
 
 
 def test_load_for_files_roundtrip(tmp_path):
@@ -257,3 +291,84 @@ def test_analyzer_hash_ignores_nonproduction_python_files(tmp_path):
         path.write_text("CHANGED = 1\n")
 
     assert compute_analyzer_hash(source_root) == original
+
+
+@pytest.mark.parametrize(
+    "change", ["base", "languages", "rules_path", "rules_content", "analyzer", "log_level"],
+)
+def test_common_cache_inputs_distinguish_each_analysis_input(tmp_path: Path, change: str) -> None:
+    proj = _make_project(tmp_path)
+    rules = tmp_path / "rules.json"
+    rules.write_text('{"exception_growth": false}', encoding="utf-8")
+    analyzer_root = _make_analyzer_source(tmp_path)
+    files = [] if change == "base" else _current_files(proj)
+    original = capture_cache_inputs(
+        Config(str(rules)), proj, ["python"], files, None, analyzer_root=analyzer_root,
+    )
+    assert original is not None
+    assert capture_cache_inputs(
+        Config(str(rules)), proj, ["python"], reversed(files), None, analyzer_root=analyzer_root,
+    ) == original
+
+    languages = ["python", "flutter"] if change == "languages" else ["python"]
+    log_level = LogLevel.ERROR if change == "log_level" else None
+    if change == "rules_path":
+        rules = rules.rename(tmp_path / "other.json")
+    if change == "rules_content":
+        rules.write_text('{"exception_growth": false, "log_level": "all"}', encoding="utf-8")
+    if change == "analyzer":
+        (analyzer_root / "rules" / "sample.py").write_text("RULE = 2\n", encoding="utf-8")
+
+    changed = capture_cache_inputs(
+        Config(str(rules)), tmp_path if change == "base" else proj, languages, files, log_level,
+        analyzer_root=analyzer_root,
+    )
+    assert changed is not None
+    assert changed.sources == original.sources
+    assert changed != original
+
+
+@pytest.mark.parametrize("enabled", [False, True])
+def test_common_cache_inputs_track_active_baseline_presence_and_content(
+    tmp_path: Path, enabled: bool,
+) -> None:
+    proj = _make_project(tmp_path)
+    rules = tmp_path / "rules.json"
+    rules.write_text("{}", encoding="utf-8")
+    config = Config(str(rules))
+    analyzer_root = _make_analyzer_source(tmp_path)
+    files = _current_files(proj)
+    active_missing = capture_cache_inputs(config, proj, ["python"], files, None, analyzer_root=analyzer_root)
+    config.rules["exception_growth"] = enabled
+
+    def capture() -> CacheInputs | None:
+        return capture_cache_inputs(config, proj, ["python"], files, None, analyzer_root=analyzer_root)
+
+    missing = capture()
+    assert missing is not None
+    assert (missing == active_missing) is enabled
+    baseline = baseline_path_for(rules)
+    baseline.write_text('{"version": 1, "entries": []}', encoding="utf-8")
+    created = capture()
+    assert created is not None
+    assert (created != missing) is enabled
+    baseline.write_text('{"version": 1, "entries": []}\n', encoding="utf-8")
+    edited = capture()
+    assert edited is not None
+    assert (edited != created) is enabled
+    baseline.unlink()
+    assert capture() == missing
+    baseline.mkdir()
+    assert capture() == (None if enabled else missing)
+
+
+def test_common_cache_inputs_are_unavailable_when_discovery_or_a_source_is_missing(tmp_path: Path) -> None:
+    proj = _make_project(tmp_path)
+    rules = tmp_path / "rules.json"
+    rules.write_text("{}", encoding="utf-8")
+    config = Config(str(rules))
+    analyzer_root = _make_analyzer_source(tmp_path)
+    assert capture_cache_inputs(config, proj, ["python"], None, None, analyzer_root=analyzer_root) is None
+    files = _current_files(proj)
+    files[0].unlink()
+    assert capture_cache_inputs(config, proj, ["python"], files, None, analyzer_root=analyzer_root) is None

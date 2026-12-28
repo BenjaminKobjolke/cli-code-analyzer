@@ -37,7 +37,8 @@ class ToolPathResolver:
         self.settings_getter = settings_getter
         self.project_root = project_root
 
-    def resolve(self, tool_name: str, settings_name: str | None = None) -> str | None:
+    def resolve(self, tool_name: str, settings_name: str | None = None, *,
+                allow_prompt: bool = True) -> str | None:
         settings_name = settings_name or tool_name
         tool_in_path = shutil.which(tool_name)
         if tool_in_path:
@@ -65,20 +66,21 @@ class ToolPathResolver:
 
         settings = self.settings_getter()
         tool_path = settings.get_path(settings_name)
-        if not tool_path:
+        if not tool_path and allow_prompt:
             tool_path = settings.prompt_and_save(settings_name)
-            if not tool_path:
-                return None
+        if not tool_path:
+            return None
 
         tool_path_obj = Path(tool_path)
         if not tool_path_obj.is_absolute():
             tool_path_obj = self.project_root / tool_path
             tool_path = str(tool_path_obj)
 
-        if not tool_path_obj.exists():
+        if tool_path_obj.exists():
+            return tool_path
+        if allow_prompt:
             self.logger.error(f"Error: {tool_name} executable not found at: {tool_path}")
-            return None
-        return tool_path
+        return None
 
 
 @dataclass(frozen=True)

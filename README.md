@@ -38,7 +38,7 @@ A flexible command-line tool for analyzing code files based on configurable rule
 - **Language-specific exclusions**: Automatically exclude generated files (e.g., `**.g.dart`, `**.freezed.dart`)
 - **Relative path display**: Clean, readable output with relative file paths
 - **JSON output**: Machine-readable JSON output format via `--format json`
-- **Violation cache**: SQLite-based caching — normal runs with `--output` auto-save results; subsequent runs and `--file` queries use cached data when fresh (auto-invalidated when project sources, rules, or analyzer code change)
+- **Violation cache**: Replays findings from successful runs with `--output` while the analysis inputs, requested scope, and cache age allow reuse. See [Violation Cache](#violation-cache).
 - **Quiet file mode**: `--file` suppresses all progress output, showing only results
 - **Git-aware mode**: `--only-changed` reports violations only for files new or modified vs git `HEAD` (includes untracked, skips deletes) — ideal for iterating on a feature branch or AI-assisted post-implementation checks
 - **Single-analyzer runs**: `--only-analyzer` runs just the named analyzer(s) from `--rules` for a run, skipping every other enabled rule
@@ -123,7 +123,7 @@ python main.py --language <language> --path <path> [options]
 | `--list-analyzers` | `-a` | No | - | List available analyzers for a language (or all) |
 | `--format` | | No | `text` | Output format: `text` (default) or `json` |
 | `--build-cache` | | No | off | Build a violation cache in the output folder for fast `--file` queries. Requires `--output`. |
-| `--cache-max-age` | | No | `60` | Maximum cache age in minutes before it is considered stale. Independent of age, the cache is also invalidated when source files, `rules.json`, or analyzer code change |
+| `--cache-max-age` | | No | `60` | Maximum age in minutes for reusing a cache with matching inputs and scope |
 | `--only-analyzer` | | No | - | Run only the named analyzer(s) from `--rules`, skipping every other enabled rule for this run (space- or comma-separated). Names match `rules.json` keys / `--list-analyzers` output. Disables the violation cache; mutually exclusive with `--build-cache`. |
 | `--fail-on-findings` | | No | off | Exit 1 when the report lists any violation — ERROR, WARNING or INFO — after `--loglevel` filtering. Without it only errors and tool failures exit 1. |
 | `--audit-dependencies` | | No | off | Audit root dependency lock files for known advisories and outdated direct dependencies; prints JSON without changing the checkout. Requires `--path`. |
@@ -271,11 +271,11 @@ toward the enclosing function. See
 
 ## Violation Cache
 
-The cache stores analyzer results and the files the run actually analyzed in a SQLite database. A full run's cache can answer any file query; a `--file` or `--only-changed` run's cache can answer only requests for files within that run's scope. A cache is reusable when its source file set and modification times, `rules.json`, analyzer implementation, age, and analyzed scope are still valid. Requires `--output`.
+With `--output`, the analyzer stores findings in `_violations_cache.db`. A cache hit replays the saved diagnostics, including duplicate findings and function details, and applies the current command's reporting and exit policy.
 
 ### Automatic caching
 
-Every normal run with `--output` automatically saves results to the cache. On the next run, if the cache is still valid, analysis is skipped entirely and results are loaded from cache:
+Successful runs save results when the analysis inputs remain stable. Running the same command again can reuse those results directly.
 
 ```bash
 # First run: full analysis, results saved to cache
@@ -296,7 +296,7 @@ python main.py --language python --path ./src --output ./reports --file src/app.
 python main.py --language python --path ./src --output ./reports --file src/app.py --format json
 ```
 
-If no cache covers the requested file, the analyzer checks that file, saves the result with its scope, then reports its violations. A cache hit prints `Using cached results (no fresh analysis)` to stderr, including in quiet and JSON modes.
+The analyzer checks the requested file when it cannot reuse a saved result. A cache hit prints `Using cached results (no fresh analysis)` to stderr, including in quiet and JSON modes.
 
 ### Explicit cache build
 
@@ -306,17 +306,16 @@ Use `--build-cache` to build the cache and exit without reporting:
 python main.py --language python --path ./src --output ./reports --build-cache
 ```
 
-### Cache staleness
+### When results can be reused
 
-- **Source changes invalidate the cache**: any analyzed source file added,
-  removed, or modified since the cache was written forces a fresh analysis
-  (file-set comparison + newest-mtime check against the discovered files)
-- `--cache-max-age 60` (default): cache expires after 60 minutes
-- Editing `rules.json` invalidates the cache (hash mismatch)
-- Editing production analyzer Python modules invalidates the cache (hash mismatch)
-- A cached run can answer only requests covered by its recorded analyzed scope; an uncovered request is freshly analyzed and replaces the cache
-- Caches created before analyzer fingerprints were introduced are rebuilt once
-- Cache status is logged (not found, too old, rules changed, analyzer changed, files changed)
+- The cache expires after 60 minutes by default. `--cache-max-age` changes the time limit. Input and scope checks apply at every age.
+- Reuse requires the same analysis root, languages, rules file location and contents, production analyzer code, and analysis-time log-level override. The analyzer checks the path, contents, and modification time of every discovered source file, including files outside the requested scope. The companion exception baseline is checked when exception growth tracking is enabled.
+- Flutter runs also check the applicable `pubspec.yaml`, `pubspec.lock`, `pubspec_overrides.yaml`, and `.dart_tool/package_config.json`. This includes the effective `analysis_options.yaml` files in parent, package, and nested contexts and their transitive local and `package:` includes. Creating or removing an optional file can invalidate reuse.
+- Flutter and Dart SDK checks follow the enabled rules' tool selection. They cover supported direct installations and FVM pins, selectors and links, resolved launchers and binaries, and installed SDK version and revision evidence. The cache check reads these inputs without running tools or prompting.
+- A scoped result can answer a covered subset when the rule scope and finding limits permit equivalent replay. Full results can also answer eligible scoped requests, with whole-project-only findings omitted. Changes in scope or limits can require a fresh run when a rule depends on the selected files or may have capped its findings. `--only-analyzer` bypasses the cache.
+- Older cache formats miss once and are replaced after an eligible run. Missing or unreadable results, unresolved SDK layouts, malformed package maps, broken includes, and include cycles cause fresh analysis. A failed tool run or a change to the analyzed inputs while checks are running prevents publication.
+
+Cache hits generate the standard report from saved findings. Tool-specific artifacts require a fresh execution. If you edit dependency sources outside the discovered source set or update an external tool outside the SDK checks, use a new output directory to force a fresh run.
 
 ## Examples
 

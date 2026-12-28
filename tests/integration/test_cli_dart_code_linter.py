@@ -18,6 +18,8 @@ from logger import Logger
 from models import RuleStatus, Severity, Violation
 from rules.context import RuleContext
 from rules.dart_code_linter import DartCodeLinterRule
+from tests.flutter_sdk_fixtures import make_dart_sdk
+from tests.integration.conftest import GitCheckout
 
 
 @pytest.mark.parametrize("filter_mode", ["only_changed", "file"])
@@ -57,19 +59,25 @@ def test_fresh_filtered_dart_complexity_finding_is_not_skipped(
     assert [violation.file_path for violation in analyzer.violations] == ["lib/complex.dart"]
 
 
-@pytest.mark.skipif(shutil.which("git") is None, reason="Git is required for --only-changed")
-def test_only_changed_cli_reports_fresh_dart_finding_and_fails(tmp_path: Path, monkeypatch, capsys) -> None:
-    repo = tmp_path / "repo"
-    repo.mkdir()
-    subprocess.run(["git", "init", str(repo)], check=True, capture_output=True, timeout=30)
-    subprocess.run(["git", "-C", str(repo), "config", "user.name", "Analyzer Test"], check=True, timeout=30)
-    subprocess.run(["git", "-C", str(repo), "config", "user.email", "test@example.invalid"], check=True, timeout=30)
+def _provide_fake_dart(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    dart = make_dart_sdk(tmp_path / "dart-sdk")
+    monkeypatch.setenv("PATH", str(dart.parent) + os.pathsep + os.environ.get("PATH", ""))
+
+
+def test_only_changed_cli_reports_fresh_dart_finding_and_fails(
+    tmp_path: Path, git_checkout: GitCheckout, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+) -> None:
+    repo = git_checkout.root
     (repo / "pubspec.yaml").write_text("name: sample\n", encoding="utf-8")
+    package_map = repo / ".dart_tool/package_config.json"
+    package_map.parent.mkdir()
+    package_map.write_text('{"configVersion":2,"packages":[]}', encoding="utf-8")
+    _provide_fake_dart(tmp_path, monkeypatch)
     dart_file = repo / "lib" / "complex.dart"
     dart_file.parent.mkdir()
     dart_file.write_text("void complex() {}\n", encoding="utf-8")
-    subprocess.run(["git", "-C", str(repo), "add", "."], check=True, timeout=30)
-    subprocess.run(["git", "-C", str(repo), "commit", "-m", "base"], check=True, capture_output=True, timeout=30)
+    git_checkout.run("add", ".")
+    git_checkout.run("commit", "-qm", "base")
     dart_file.write_text("void complex() { if (true) {} }\n", encoding="utf-8")
     rules = tmp_path / "rules.json"
     disabled_rules = {name: {"enabled": False} for name, _description, _requirements
@@ -86,7 +94,6 @@ def test_only_changed_cli_reports_fresh_dart_finding_and_fails(tmp_path: Path, m
         return self._ok([Violation("lib/complex.dart", "dart_code_linter", Severity.ERROR,
                                   "cyclomatic-complexity = 9 >= 5 (threshold)")])
 
-    monkeypatch.setattr(DartCodeLinterRule, "_get_dart_command", lambda self: ["dart"])
     monkeypatch.setattr(DartCodeLinterRule, "_check_dart_code_linter_installed", lambda self: True)
     monkeypatch.setattr(DartCodeLinterRule, "_run_dart_code_linter", fake_run)
     from cli_analysis import run_analysis
@@ -99,7 +106,7 @@ def test_only_changed_cli_reports_fresh_dart_finding_and_fails(tmp_path: Path, m
     )
     monkeypatch.setattr(sys, "argv", ["main.py"])
     with pytest.raises(SystemExit) as exit_info:
-            run_analysis(args, ["flutter"], Logger(quiet=True), None)
+        run_analysis(args, ["flutter"], Logger(quiet=True), None)
 
     output = capsys.readouterr().out
     assert exit_info.value.code == 1

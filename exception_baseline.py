@@ -1,5 +1,6 @@
 """Persist the smallest accepted size for each tracked exception."""
 
+import hashlib
 import json
 import math
 from dataclasses import dataclass
@@ -30,7 +31,8 @@ class ExceptionBaseline:
 
     def __init__(self, path: Path) -> None:
         self.path = Path(path)
-        self._values = self._load()
+        self._values, self.loaded_digest = self._load()
+        self.digest = self.loaded_digest
         self._observed: dict[BaselineKey, int | float] = {}
 
     def observe(self, key: BaselineKey, value: int | float) -> None:
@@ -60,6 +62,7 @@ class ExceptionBaseline:
                     ),
                     line_count=current,
                     function_name=key.function,
+                    origin_rule=key.rule,
                 )
             )
         return violations
@@ -102,21 +105,22 @@ class ExceptionBaseline:
                 for key, value in sorted(updated.items(), key=lambda item: _key_order(item[0]))
             ],
         }
+        # A concurrent edit must not be overwritten by observations made against an older baseline.
+        if baseline_digest(self.path) != self.digest:
+            return
+        data = (json.dumps(document, indent=2, sort_keys=True) + "\n").encode("utf-8")
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        self.path.write_text(
-            json.dumps(document, indent=2, sort_keys=True) + "\n",
-            encoding="utf-8",
-            newline="\n",
-        )
+        self.path.write_bytes(data)
         self._values = updated
+        self.digest = _digest(data)
 
-    def _load(self) -> dict[BaselineKey, int | float]:
+    def _load(self) -> tuple[dict[BaselineKey, int | float], str | None]:
         try:
-            if not self.path.exists():
-                return {}
-            document = json.loads(self.path.read_text(encoding="utf-8"))
-            return _parse_document(document)
-        except (OSError, UnicodeError, json.JSONDecodeError, TypeError, ValueError) as exc:
+            data = _read_baseline_bytes(self.path)
+            if data is None:
+                return {}, None
+            return _parse_document(json.loads(data.decode("utf-8"))), _digest(data)
+        except (OSError, TypeError, ValueError) as exc:
             raise ValueError(f"Invalid exception baseline at {self.path}: {exc}") from exc
 
 
@@ -144,26 +148,8 @@ class ExceptionBaselineLifecycle:
         """Apply file filtering, add growth warnings, and save completed observations."""
         violations.extend(self.growth_violations())
         if filter_files is not None:
-            violations[:] = self._filter_violations_by_files(violations, filter_files)
+            violations[:] = filter_violations_by_files(violations, filter_files)
         self.save(results, filter_files is not None)
-
-    @staticmethod
-    def _filter_violations_by_files(violations: list[Violation], filter_files: set[str]) -> list[Violation]:
-        if not filter_files:
-            return []
-
-        filtered = []
-        for violation in violations:
-            path = violation.file_path.replace('\\', '/')
-            for filter_path in filter_files:
-                if any((
-                    path == filter_path,
-                    path.endswith('/' + filter_path),
-                    filter_path.endswith('/' + path),
-                )):
-                    filtered.append(violation)
-                    break
-        return filtered
 
     def save(self, results: list[RuleResult], filtered: bool) -> None:
         """Save observations and prune only successfully completed full-run rules."""
@@ -178,9 +164,43 @@ class ExceptionBaselineLifecycle:
         self.baseline.save(prune_rules=prune_rules)
 
 
+def filter_violations_by_files(violations: list[Violation], filter_files: set[str]) -> list[Violation]:
+    """Keep findings with matching paths, including tool-reported path suffixes."""
+    filter_paths = {path.replace('\\', '/') for path in filter_files}
+    filtered = []
+    for violation in violations:
+        path = violation.file_path.replace('\\', '/')
+        if any(
+            path == selected or path.endswith('/' + selected) or selected.endswith('/' + path)
+            for selected in filter_paths
+        ):
+            filtered.append(violation)
+    return filtered
+
+
 def baseline_path_for(rules_file: str | Path) -> Path:
     """Return the baseline path adjacent to the rules file."""
     return Path(rules_file).with_suffix(".exception_baseline.json")
+
+
+def baseline_digest(path: Path) -> str | None:
+    """Hash the baseline file and distinguish absence from unreadable data."""
+    data = _read_baseline_bytes(path)
+    return _digest(data) if data is not None else None
+
+
+def _read_baseline_bytes(path: Path) -> bytes | None:
+    try:
+        path.lstat()
+    except FileNotFoundError:
+        return None
+    if not path.is_file():
+        raise OSError(f"Expected a baseline file at {path}")
+    return path.read_bytes()
+
+
+def _digest(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
 
 
 def _parse_document(document: object) -> dict[BaselineKey, int | float]:

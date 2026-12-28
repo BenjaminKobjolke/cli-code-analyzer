@@ -2,6 +2,8 @@
 
 from pathlib import Path
 
+import pytest
+
 from logger import Logger
 from models import RuleResult, RuleStatus, Severity, Violation
 from rules.context import RuleContext
@@ -158,6 +160,22 @@ def test_workspace_rule_uses_single_root_pubspec_behavior(tmp_path: Path):
     assert rule.roots == [tmp_path]
 
 
+def test_rule_resolves_enclosing_package_above_nested_analysis_base(tmp_path: Path):
+    from rules.dart_package_rule import DartPackageRule
+
+    _pubspec(tmp_path)
+    base = tmp_path / "lib" / "nested"
+    base.mkdir(parents=True)
+
+    class ProbeRule(DartPackageRule):
+        def _run_package(self, file_path: Path) -> RuleResult:
+            assert self._find_pubspec() == tmp_path
+            assert self._workspace_relative("lib/nested/main.dart") is None
+            return self._ok([])
+
+    assert ProbeRule(_context(base)).check(base).status == RuleStatus.OK
+
+
 def test_workspace_rule_without_packages_preserves_existing_skip(tmp_path: Path):
     from rules.dart_package_rule import DartPackageRule
 
@@ -194,7 +212,7 @@ def test_workspace_filter_paths_only_contains_current_package(tmp_path: Path):
     assert rule._filtered_paths((".dart",)) == [file_a]
 
 
-def test_workspace_rule_detects_fvm_at_workspace_root(tmp_path: Path):
+def test_workspace_rule_detects_fvm_at_workspace_root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     from rules.dart_package_rule import DartPackageRule
 
     _pubspec(tmp_path / "packages" / "a")
@@ -206,8 +224,10 @@ def test_workspace_rule_detects_fvm_at_workspace_root(tmp_path: Path):
 
     rule = ProbeRule(_context(tmp_path))
     rule._package_root = tmp_path / "packages" / "a"
+    fvm = str(tmp_path / "bin" / "fvm")
+    monkeypatch.setattr("rules.dart_sdk_selection.shutil.which", lambda name: fvm if name == "fvm" else None)
 
-    assert rule._is_fvm_project()
+    assert rule._get_dart_command() == [fvm, "dart"]
 
 
 def test_workspace_relative_path_uses_workspace_base(tmp_path: Path):

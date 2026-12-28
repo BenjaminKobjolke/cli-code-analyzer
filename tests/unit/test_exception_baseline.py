@@ -178,14 +178,14 @@ def test_unreadable_baseline_raises_value_error_with_path(
 ) -> None:
     path = tmp_path / "baseline.json"
     path.write_text('{"version": 1, "entries": []}', encoding="utf-8")
-    original_read_text = Path.read_text
+    original_read_bytes = Path.read_bytes
 
-    def read_text(candidate: Path, *args: object, **kwargs: object) -> str:
+    def read_bytes(candidate: Path) -> bytes:
         if candidate == path:
             raise OSError("permission denied")
-        return original_read_text(candidate, *args, **kwargs)
+        return original_read_bytes(candidate)
 
-    monkeypatch.setattr(Path, "read_text", read_text)
+    monkeypatch.setattr(Path, "read_bytes", read_bytes)
 
     with pytest.raises(ValueError, match=re.escape(str(path))):
         ExceptionBaseline(path)

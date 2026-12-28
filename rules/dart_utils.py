@@ -10,6 +10,32 @@ import yaml
 
 DART_SKIP_DIRECTORIES = frozenset({'.dart_tool', 'build', '.git', 'ios', 'android',
                                    'web', 'linux', 'macos', 'windows'})
+PUBSPEC_NAME = 'pubspec.yaml'
+
+
+def has_flutter_dependency(package_root: Path) -> bool:
+    """Whether the package declares Flutter as a dependency."""
+    with (package_root / PUBSPEC_NAME).open(encoding="utf-8") as stream:
+        pubspec = yaml.safe_load(stream) or {}
+    if not isinstance(pubspec, dict):
+        raise ValueError("Expected a pubspec mapping")
+    return 'flutter' in pubspec.get('dependencies', {}) or 'flutter' in pubspec.get('dev_dependencies', {})
+
+
+def find_enclosing_dart_package(directory: Path) -> Path | None:
+    """Find the nearest Dart package containing the working directory."""
+    for candidate in (directory, *directory.parents):
+        if (candidate / PUBSPEC_NAME).is_file():
+            return candidate
+    return None
+
+
+def dart_analysis_package_roots(base_path: Path) -> list[Path]:
+    """Use the enclosing package or discover the packages in a rootless project."""
+    enclosing = find_enclosing_dart_package(base_path)
+    if enclosing is not None:
+        return [enclosing]
+    return find_dart_package_roots(base_path)
 
 
 def find_dart_package_roots(base_path: Path) -> list[Path]:
@@ -21,7 +47,7 @@ def find_dart_package_roots(base_path: Path) -> list[Path]:
 
     for root, dirs, _ in os.walk(base_path, onerror=raise_walk_error):
         current = Path(root)
-        if (current / 'pubspec.yaml').is_file():
+        if (current / PUBSPEC_NAME).is_file():
             roots.append(current)
             dirs.clear()
             continue
@@ -55,7 +81,7 @@ def get_package_name(project_root: Path) -> str | None:
     Returns:
         Package name string or None if not found
     """
-    pubspec_path = project_root / 'pubspec.yaml'
+    pubspec_path = project_root / PUBSPEC_NAME
     if not pubspec_path.exists():
         return None
     try:

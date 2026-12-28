@@ -170,7 +170,7 @@ def test_get_tool_path_finds_project_composer_phpmd_launcher(
     rule = _NoopRule(_ctx(base_path=project_path, language="php"))
     rule._settings = MagicMock(spec=Settings)
 
-    monkeypatch.setattr("rules.base.shutil.which", lambda _name: None)
+    monkeypatch.setattr("rules.context.shutil.which", lambda _name: None)
 
     assert rule._get_tool_path("phpmd") == str(executable)
     rule.settings.get_path.assert_not_called()
@@ -189,7 +189,7 @@ def test_get_tool_path_finds_tool_in_interpreter_scripts_dir(
     rule = _NoopRule(_ctx(base_path=project_path, language="php"))
     rule._settings = MagicMock(spec=Settings)
 
-    monkeypatch.setattr("rules.base.shutil.which", lambda _name: None)
+    monkeypatch.setattr("rules.context.shutil.which", lambda _name: None)
     monkeypatch.setattr("rules.context.sysconfig.get_path", lambda _name: str(scripts_dir))
 
     assert rule._get_tool_path("semgrep") == str(executable)
@@ -204,7 +204,7 @@ def test_get_tool_path_prefers_path_to_interpreter_scripts_dir(
     (scripts_dir / "semgrep.exe").touch()
     rule = _NoopRule(_ctx(base_path=tmp_path))
 
-    monkeypatch.setattr("rules.base.shutil.which", lambda _name: "on-path/semgrep")
+    monkeypatch.setattr("rules.context.shutil.which", lambda _name: "on-path/semgrep")
     monkeypatch.setattr("rules.context.sysconfig.get_path", lambda _name: str(scripts_dir))
 
     assert rule._get_tool_path("semgrep") == "on-path/semgrep"
@@ -222,7 +222,7 @@ def test_get_tool_path_falls_back_to_configured_path_without_composer_phpmd(
     settings.get_path.return_value = str(configured_path)
     rule._settings = settings
 
-    monkeypatch.setattr("rules.base.shutil.which", lambda _name: None)
+    monkeypatch.setattr("rules.context.shutil.which", lambda _name: None)
 
     assert rule._get_tool_path("phpmd") == str(configured_path)
     settings.get_path.assert_called_once_with("phpmd")

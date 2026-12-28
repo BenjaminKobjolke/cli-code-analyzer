@@ -32,7 +32,10 @@ def _args(path: Path, *, only_changed: bool = True, output_format: str = "text")
     )
 
 
-def _run_analysis(monkeypatch, tmp_path: Path, *, only_changed: bool = True, output_format: str = "text") -> str:
+def _run_analysis(
+    monkeypatch, tmp_path: Path, *, only_changed: bool = True, output_format: str = "text",
+    only_analyzers: set[str] | None = None, cache_hit: bool = False,
+) -> str:
     source = tmp_path / "src" / "Changed.kt"
     source.parent.mkdir()
     source.write_text("fun changed() = 1\n", encoding="utf-8")
@@ -52,12 +55,20 @@ def _run_analysis(monkeypatch, tmp_path: Path, *, only_changed: bool = True, out
 
     monkeypatch.setattr(FileDiscovery, "discover", count_discover)
     stream = io.StringIO()
+    args = _args(tmp_path, only_changed=only_changed, output_format=output_format)
+    if cache_hit:
+        args.output = str(tmp_path / "reports")
+        with pytest.raises(SystemExit) as result:
+            cli_analysis.run_analysis(args, ["kotlin"], Logger(quiet=True), only_analyzers)
+        assert result.value.code == 0
+        discover_calls = 0
+
     with pytest.raises(SystemExit) as result:
         cli_analysis.run_analysis(
-            _args(tmp_path, only_changed=only_changed, output_format=output_format),
+            args,
             ["kotlin"],
             Logger(quiet=output_format == "json", stream=stream),
-            None,
+            only_analyzers,
         )
 
     assert result.value.code == 0
@@ -135,11 +146,13 @@ def test_only_changed_git_error_keeps_existing_error(monkeypatch, tmp_path, caps
     ],
 )
 def test_stage_timings_are_limited_to_uncached_full_text_only_changed_runs(
-    only_changed, output_format, only_analyzers, cache_hit
+    monkeypatch, tmp_path, only_changed, output_format, only_analyzers, cache_hit,
 ):
-    assert not cli_analysis._should_report_changed_analysis_timings(
+    output = _run_analysis(
+        monkeypatch, tmp_path,
         only_changed=only_changed,
         output_format=output_format,
         only_analyzers=only_analyzers,
         cache_hit=cache_hit,
     )
+    assert "Stage timing:" not in output

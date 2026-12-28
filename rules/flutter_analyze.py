@@ -7,11 +7,10 @@ import re
 from pathlib import Path
 from typing import Any
 
-import yaml
-
 from models import RuleResult, Severity, Violation
 from rules.context import RuleContext
 from rules.dart_package_rule import DartPackageRule
+from rules.dart_utils import has_flutter_dependency
 
 
 class FlutterAnalyzeRule(DartPackageRule):
@@ -44,13 +43,7 @@ class FlutterAnalyzeRule(DartPackageRule):
             return False
 
         try:
-            with open(self.project_root / 'pubspec.yaml', encoding='utf-8') as f:
-                pubspec_data = yaml.safe_load(f)
-            if not pubspec_data:
-                return False
-            deps = pubspec_data.get('dependencies', {})
-            dev_deps = pubspec_data.get('dev_dependencies', {})
-            return 'flutter' in deps or 'flutter' in dev_deps
+            return has_flutter_dependency(self.project_root)
         except Exception as e:
             self.logger.warning(f"Warning: Could not parse pubspec.yaml: {e}")
             return False

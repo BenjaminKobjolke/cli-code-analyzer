@@ -59,7 +59,8 @@ class FilterScopeMixin:
             patterns += dir_paths_to_patterns(config.get('exclude_paths'))
 
         paths: list[Path] = []
-        for rel in self.filter_files:
+        # A stable target order keeps batched, capped diagnostics reproducible.
+        for rel in sorted(self.filter_files):
             if extensions and not rel.lower().endswith(extensions):
                 continue
             p = self.base_path / rel

@@ -2,29 +2,14 @@
 
 import json
 import os
-import shutil
 import subprocess
 import sys
 from pathlib import Path
 
-import pytest
+from tests.integration.conftest import HIT_MARKER, GitCheckout
 
 ROOT = Path(__file__).resolve().parents[2]
 CHANGED_SINCE_ENV = "CLI_ANALYZER_CHANGED_SINCE"
-CACHE_HIT_MESSAGE = "Using cached results (no fresh analysis)"
-
-pytestmark = pytest.mark.skipif(shutil.which("git") is None, reason="git is required")
-
-
-def _git(repo: Path, *args: str) -> str:
-    result = subprocess.run(
-        ["git", "-C", str(repo), *args],
-        check=True,
-        capture_output=True,
-        text=True,
-        timeout=30,
-    )
-    return result.stdout.strip()
 
 
 def _run_cli(
@@ -55,22 +40,18 @@ def _run_cli(
     )
 
 
-def _make_repo(tmp_path: Path) -> tuple[Path, Path, Path, str]:
-    repo = tmp_path / "repo"
-    repo.mkdir()
-    _git(repo, "init")
-    _git(repo, "config", "user.email", "analyzer-test@example.com")
-    _git(repo, "config", "user.name", "Analyzer Test")
+def _make_repo(tmp_path: Path, checkout: GitCheckout) -> tuple[Path, Path, Path, str]:
+    repo = checkout.root
     (repo / "ok.py").write_text("value = 1\n", encoding="utf-8")
-    _git(repo, "add", "ok.py")
-    _git(repo, "commit", "-m", "base")
-    base = _git(repo, "rev-parse", "HEAD")
+    checkout.run("add", "ok.py")
+    checkout.run("commit", "-m", "base")
+    base = checkout.run("rev-parse", "HEAD")
     (repo / "big.py").write_text(
         "\n".join(f"value_{line} = {line}" for line in range(10)) + "\n",
         encoding="utf-8",
     )
-    _git(repo, "add", "big.py")
-    _git(repo, "commit", "-m", "add large file")
+    checkout.run("add", "big.py")
+    checkout.run("commit", "-m", "add large file")
     (repo / "small.py").write_text("value = 2\n", encoding="utf-8")
     rules = tmp_path / "rules.json"
     rules.write_text(
@@ -80,8 +61,8 @@ def _make_repo(tmp_path: Path) -> tuple[Path, Path, Path, str]:
     return repo, rules, tmp_path / "out", base
 
 
-def test_wider_filtered_run_does_not_reuse_narrow_cache(tmp_path: Path) -> None:
-    repo, rules, output, base = _make_repo(tmp_path)
+def test_wider_filtered_run_does_not_reuse_narrow_cache(tmp_path: Path, git_checkout: GitCheckout) -> None:
+    repo, rules, output, base = _make_repo(tmp_path, git_checkout)
     env = os.environ.copy()
     env.pop(CHANGED_SINCE_ENV, None)
 
@@ -95,18 +76,18 @@ def test_wider_filtered_run_does_not_reuse_narrow_cache(tmp_path: Path) -> None:
     assert wider.returncode == 1, f"stdout={wider.stdout}\nstderr={wider.stderr}"
     report = (output / "line_count_report.csv").read_text(encoding="utf-8")
     assert "big.py" in report and "ERROR" in report
-    assert CACHE_HIT_MESSAGE not in wider.stderr
+    assert HIT_MARKER not in wider.stderr
 
 
-def test_repeat_filtered_run_uses_cache(tmp_path: Path) -> None:
-    repo, rules, output, _ = _make_repo(tmp_path)
+def test_repeat_filtered_run_uses_cache(tmp_path: Path, git_checkout: GitCheckout) -> None:
+    repo, rules, output, _ = _make_repo(tmp_path, git_checkout)
     env = os.environ.copy()
     env.pop(CHANGED_SINCE_ENV, None)
 
     first = _run_cli(repo, rules, output, env)
     assert first.returncode == 0, f"stdout={first.stdout}\nstderr={first.stderr}"
-    assert CACHE_HIT_MESSAGE not in first.stderr
+    assert HIT_MARKER not in first.stderr
 
     second = _run_cli(repo, rules, output, env)
     assert second.returncode == 0, f"stdout={second.stdout}\nstderr={second.stderr}"
-    assert CACHE_HIT_MESSAGE in second.stderr
+    assert HIT_MARKER in second.stderr

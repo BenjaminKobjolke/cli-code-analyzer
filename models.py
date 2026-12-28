@@ -35,13 +35,14 @@ class Violation:
     rule_name: str
     severity: Severity
     message: str
-    line_count: int = None
-    line: int = None      # Source line number (1-based)
-    column: int = None    # Source column number (1-based)
+    line_count: int | float | None = None
+    line: int | None = None      # Source line number (1-based)
+    column: int | None = None    # Source column number (1-based)
     function_name: str | None = None
     confidence: Literal["high", "medium", "low"] | None = None
     evidence: str | None = None
     recommendation: str | None = None
+    origin_rule: str | None = None  # Producer of synthetic diagnostics such as exception growth
 
 
 class RuleStatus(Enum):

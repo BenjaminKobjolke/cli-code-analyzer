@@ -2,8 +2,10 @@
 Configuration loading and validation
 """
 
+import hashlib
 import json
 import sys
+from pathlib import Path
 from typing import Any
 
 from logger import Logger
@@ -16,17 +18,20 @@ class Config:
     def __init__(self, rules_file: str, logger=None):
         self.rules_file = rules_file
         self.logger = logger or Logger()
+        self.rules_hash: str
         self.rules = self._load_rules()
 
     def _load_rules(self) -> dict[str, Any]:
         """Load rules from JSON file"""
         try:
-            with open(self.rules_file, encoding='utf-8') as f:
-                return json.load(f)
+            data = Path(self.rules_file).read_bytes()
+            rules = json.loads(data.decode('utf-8'))
+            self.rules_hash = hashlib.sha256(data).hexdigest()
+            return rules
         except FileNotFoundError:
             self.logger.error(f"Error: Rules file '{self.rules_file}' not found")
             sys.exit(1)
-        except json.JSONDecodeError as e:
+        except (json.JSONDecodeError, UnicodeError) as e:
             self.logger.error(f"Error: Invalid JSON in rules file: {e}")
             sys.exit(1)
 

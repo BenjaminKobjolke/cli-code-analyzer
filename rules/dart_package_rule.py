@@ -5,7 +5,7 @@ from pathlib import Path
 
 from models import RuleResult, RuleStatus
 from rules.context import RuleContext
-from rules.dart_utils import find_dart_package_roots
+from rules.dart_utils import dart_analysis_package_roots
 from rules.project_wide_rule import ProjectWideRule
 
 
@@ -19,10 +19,8 @@ class DartPackageRule(ProjectWideRule):
     def _find_pubspec(self) -> Path | None:
         return self._package_root or super()._find_pubspec()
 
-    def _is_fvm_project(self) -> bool:
-        return (super()._is_fvm_project()
-                or (self.base_path is not None and
-                    ((self.base_path / '.fvmrc').exists() or (self.base_path / '.fvm').is_dir())))
+    def _sdk_working_directory(self) -> Path | None:
+        return self._find_pubspec() or self.base_path
 
     def _filtered_paths(self, extensions: tuple[str, ...] | None = None,
                         exclude: Callable[[Path], bool] | None = None) -> list[Path] | None:
@@ -38,11 +36,8 @@ class DartPackageRule(ProjectWideRule):
         return self._get_relative_path(self._package_root / raw_path).replace('\\', '/')
 
     def _run(self, file_path: Path) -> RuleResult:
-        if super()._find_pubspec():
-            return self._run_package(file_path)
-
-        package_roots = find_dart_package_roots(self.base_path)
-        if not package_roots:
+        package_roots = dart_analysis_package_roots(self.base_path)
+        if not package_roots or self.base_path.is_relative_to(package_roots[0]):
             return self._run_package(file_path)
 
         results = []

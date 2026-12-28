@@ -1,299 +1,204 @@
 """Run analysis mode after the CLI entry point validates its arguments."""
 
 import sys
+from argparse import Namespace
+from contextlib import suppress
+from dataclasses import replace
 from pathlib import Path
 
+from analyzer import AnalyzerConfig, ChangedAnalysisTimings, CodeAnalyzer
 from analyzer_support import discovery_exclude_patterns
 from changed_file_selection import select_changed_files
+from cli_analysis_cache import capture_analysis_inputs, publish_analysis_cache
 from cli_support import clean_report_files, resolve_reporter_log_level
 from config import Config
+from exception_baseline import filter_violations_by_files
 from file_discovery import FileDiscovery, matches_exclude_pattern
+from logger import Logger
+from models import LogLevel, OutputLevel
+from path_utils import to_relative_posix
+from project_wide_rules import FILTER_INCAPABLE
+from report_config import ReportConfig
+from reporter import Reporter
+from violation_cache import CACHE_HIT_MESSAGE, ViolationCache
+from violation_cache_helpers import CachedResults
+from violation_cache_metadata import CacheQuery
 
 
-def _should_report_changed_analysis_timings(
-    *,
-    only_changed: bool,
-    output_format: str,
-    only_analyzers: set[str] | None,
-    cache_hit: bool,
-) -> bool:
-    """Keep timing text out of partial, cached, and JSON analysis runs."""
-    return only_changed and output_format != 'json' and only_analyzers is None and not cache_hit
-
-
-def run_analysis(args, languages, logger, only_analyzers):
-    config = Config(args.rules)
-    discovery = FileDiscovery(
-        languages,
-        args.path,
-        discovery_exclude_patterns(config, languages),
+def run_analysis(
+    args: Namespace, languages: list[str], logger: Logger, only_analyzers: set[str] | None,
+) -> None:
+    config = Config(args.rules, logger)
+    analysis = _analysis_config(args, languages, logger, only_analyzers, config)
+    reporter = ReportConfig(
+        violations=[],
+        file_count=0,
+        output_level=OutputLevel(args.verbosity),
+        log_level=resolve_reporter_log_level(analysis.cli_log_level, config),
+        output_folder=analysis.output_folder,
+        max_errors=analysis.max_errors,
+        logger=logger,
+        fail_on_findings=args.fail_on_findings,
+        fail_on_warnings=args.fail_on_warnings,
+        fail_on=config.get_global_fail_on(),
     )
 
-    from path_utils import to_relative_posix
+    try:
+        _run_analysis(args, analysis, config, reporter, logger)
+    except ValueError as error:
+        logger.error(f"Error: {error}")
+        sys.exit(1)
+    except Exception as error:
+        logger.error(f"Unexpected error: {error}")
+        sys.exit(1)
 
-    filter_files: set[str] | None = None
-    filter_mode: str | None = None
-    base_path_resolved = Path(args.path).resolve()
 
-    discovered_files: list[Path] | None = None
-    changed_file_selection_seconds = 0.0
-    candidate_discovery_seconds = 0.0
+def _analysis_config(
+    args: Namespace, languages: list[str], logger: Logger, only_analyzers: set[str] | None, config: Config,
+) -> AnalyzerConfig:
+    base = Path(args.path).resolve()
+    discovery = FileDiscovery(languages, str(base), discovery_exclude_patterns(config, languages))
+    filter_files = None
+    filter_mode = None
+    files = None
+    timings = None
 
     if args.file:
-        filter_files = {to_relative_posix(args.file, base_path_resolved)}
-        filter_mode = "file"
-        rel = next(iter(filter_files))
-        if matches_exclude_pattern(rel, discovery.exclude_patterns):
-            print(f"File {rel} is excluded by the configured excludes", file=sys.stderr)
+        relative = to_relative_posix(args.file, base)
+        if matches_exclude_pattern(relative, discovery.exclude_patterns):
+            print(f"File {relative} is excluded by the configured excludes", file=sys.stderr)
             sys.exit(0)
-
-    if args.only_changed:
+        filter_files = {relative}
+        filter_mode = "file"
+    elif args.only_changed:
         selection = select_changed_files(args.path, languages, discovery)
         filter_files = selection.filter_files
-        discovered_files = selection.discovered_files
-        changed_file_selection_seconds = selection.changed_file_selection_seconds
-        candidate_discovery_seconds = selection.candidate_discovery_seconds
         filter_mode = "only_changed"
-
-    cli_max_provided = '-m' in sys.argv or '--maxamountoferrors' in sys.argv
-    fail_on = config.get_global_fail_on()
-    if not cli_max_provided:
-        rules_max = config.get_global_max_errors()
-        if rules_max is not None:
-            args.maxamountoferrors = rules_max
-        elif filter_files is not None:
-            args.maxamountoferrors = 5
-
-    from analyzer import AnalyzerConfig, ChangedAnalysisTimings, CodeAnalyzer
-    from models import LogLevel, OutputLevel
-    from report_config import ReportConfig
-    from reporter import Reporter
-    from violation_cache import CACHE_HIT_MESSAGE, ViolationCache
-    from violation_cache_helpers import report_cached_results
-
-    output_level = OutputLevel(args.verbosity)
-
-    cli_log_level = None
-    if '--loglevel' in sys.argv or '-L' in sys.argv:
-        cli_log_level = LogLevel(args.loglevel)
-
-    # Validate and create output folder if specified
-    output_folder = None
-    if args.output:
-        output_folder = Path(args.output)
-        output_folder.mkdir(parents=True, exist_ok=True)
-        clean_report_files(output_folder)
-
-    # -----------------------------------------------------------
-    # Cache support
-    # -----------------------------------------------------------
-    rules_hash = ViolationCache.compute_rules_hash(args.rules)
-    cache = None
-    if output_folder and not only_analyzers:
-        cache = ViolationCache(output_folder / '_violations_cache.db', logger=logger)
-
-    # Discover source files once for cache validation (mtime / file-set checks).
-    if cache and discovered_files is None:
-        try:
-            discovered_files = discovery.discover()
-        except ValueError:
-            discovered_files = None  # unsupported language — surfaces in the analyzer run
-
-    def cache_is_valid() -> bool:
-        return (
-            cache.is_valid(
-                args.cache_max_age,
-                rules_hash,
-                current_files=discovered_files,
-                base_path=args.path,
+        files = selection.discovered_files
+        if args.format != "json" and only_analyzers is None and not args.build_cache:
+            timings = ChangedAnalysisTimings(
+                selection.changed_file_selection_seconds, selection.candidate_discovery_seconds,
             )
-            and cache.covers(filter_files)
-        )
 
-    # --build-cache: build cache and exit
-    if args.build_cache:
-        if cache_is_valid():
-            logger.info("Cache is fresh, skipping rebuild")
-            sys.exit(0)
-        # Run full analysis and save to cache
-        analyzer = CodeAnalyzer(AnalyzerConfig(
-            languages=languages,
-            path=args.path,
-            rules_file=args.rules,
-            output_folder=output_folder,
-            cli_log_level=cli_log_level,
-            max_errors=args.maxamountoferrors,
-            filter_files=filter_files,
-            discovered_files=discovered_files if args.only_changed else None,
-            logger=logger,
-        ))
-        analyzer.analyze()
-        all_violations = analyzer.get_violations()
-        failures = analyzer.get_failures()
+    output = Path(args.output) if args.output else None
+    if output is not None:
+        output.mkdir(parents=True, exist_ok=True)
+        clean_report_files(output)
+        if files is None and only_analyzers is None:
+            # Defer discovery failures to fresh analysis so it can report the error.
+            with suppress(OSError, ValueError):
+                files = discovery.discover()
+
+    return AnalyzerConfig(
+        languages=languages,
+        path=args.path,
+        rules_file=args.rules,
+        output_folder=output,
+        cli_log_level=LogLevel(args.loglevel) if '--loglevel' in sys.argv or '-L' in sys.argv else None,
+        max_errors=_max_errors(args, config, filter_files),
+        filter_files=filter_files,
+        filter_mode=filter_mode,
+        discovered_files=files,
+        changed_analysis_timings=timings,
+        logger=logger,
+        only_analyzers=only_analyzers,
+    )
+
+
+def _max_errors(args: Namespace, config: Config, filter_files: set[str] | None) -> int | None:
+    if '-m' in sys.argv or '--maxamountoferrors' in sys.argv:
+        return args.maxamountoferrors
+    configured_limit = config.get_global_max_errors()
+    if configured_limit is not None:
+        return configured_limit
+    return 5 if filter_files is not None else args.maxamountoferrors
+
+
+def _run_analysis(
+    args: Namespace, analysis: AnalyzerConfig, config: Config, report: ReportConfig, logger: Logger,
+) -> None:
+    cache = None
+    inputs = None
+    query = CacheQuery(analysis.filter_files, analysis.filter_mode, analysis.max_errors)
+    if analysis.output_folder is not None and analysis.only_analyzers is None:
+        cache = ViolationCache(analysis.output_folder / '_violations_cache.db', logger)
+        inputs = capture_analysis_inputs(config, analysis)
+        cached = cache.load_analysis(inputs, args.cache_max_age, query)
+        if cached is not None:
+            _report_cache_hit(cached, query.files, args, report, logger)
+
+    if not args.build_cache:
+        _log_analysis_request(analysis, logger)
+    analyzer = CodeAnalyzer(analysis)
+    analyzer.analyze()
+    failures = analyzer.get_failures()
+    violations = analyzer.get_violations()
+    file_paths = analyzer.get_analyzed_file_paths()
+
+    stored = False
+    if cache is not None:
         if failures:
             logger.info(f"Skipping violation cache: {len(failures)} tool(s) failed")
-            reporter = Reporter(ReportConfig(
-                violations=all_violations,
-                file_count=analyzer.get_file_count(),
-                output_level=output_level,
-                log_level=resolve_reporter_log_level(cli_log_level, args.rules),
-                output_folder=output_folder,
-                max_errors=args.maxamountoferrors,
-                logger=logger,
-                failures=failures,
-                fail_on_findings=args.fail_on_findings,
-                fail_on=fail_on,
-            ))
-            reporter.report_json() if args.format == 'json' else reporter.report()
-            sys.exit(1)
-        cache.save(
-            all_violations,
-            rules_hash,
-            languages,
-            args.path,
-            analyzer.get_analyzed_file_paths(),
-            scope_files=filter_files,
-        )
-        logger.info("Cache built successfully")
+        else:
+            stored = publish_analysis_cache(cache, inputs, analyzer, analysis, query)
+
+    if args.build_cache and not failures:
+        if stored:
+            logger.info("Cache built successfully")
         sys.exit(0)
 
-    # Filter with cache: try cache first (covers --file and --only-changed)
-    has_filter_and_cache = bool(filter_files) and bool(cache)
-    can_use_violation_cache = has_filter_and_cache and cache_is_valid()
-    report_stage_timings = _should_report_changed_analysis_timings(
-        only_changed=args.only_changed,
-        output_format=args.format,
-        only_analyzers=only_analyzers,
-        cache_hit=can_use_violation_cache,
-    )
-    if can_use_violation_cache:
-        # Stderr stays visible in quiet and JSON modes without polluting JSON stdout.
-        print(CACHE_HIT_MESSAGE, file=sys.stderr)
-        report_config = ReportConfig(
-            violations=[],
-            file_count=0,
-            output_level=output_level,
-            log_level=resolve_reporter_log_level(cli_log_level, args.rules),
-            output_folder=output_folder,
-            max_errors=args.maxamountoferrors,
-            logger=logger,
-            fail_on_findings=args.fail_on_findings,
-            fail_on_warnings=args.fail_on_warnings,
-            fail_on=fail_on,
+    report = replace(report, violations=violations, file_count=analyzer.get_file_count(), failures=failures)
+    failed = _report(report, args.format)
+    if not args.build_cache:
+        _log_analyzed_files(file_paths, args.list_files, logger)
+    sys.exit(1 if failed else 0)
+
+
+def _report_cache_hit(
+    results: CachedResults, files: set[str] | None, args: Namespace, report: ReportConfig, logger: Logger,
+) -> None:
+    # Stderr stays visible in quiet and JSON modes without polluting JSON stdout.
+    Logger(stream=sys.stderr).info(CACHE_HIT_MESSAGE)
+    if args.build_cache:
+        logger.info("Cache is fresh, skipping rebuild")
+        sys.exit(0)
+    violations = results.violations
+    if files is not None:
+        violations = filter_violations_by_files(
+            [v for v in violations if (v.origin_rule or v.rule_name) not in FILTER_INCAPABLE], files,
         )
-        has_errors = report_cached_results(cache, filter_files, report_config, args.format)
-        sys.exit(1 if has_errors else 0)
+    report = replace(report, violations=violations, file_count=len(results.file_paths))
+    failed = _report(report, args.format)
+    _log_analyzed_files(results.file_paths, args.list_files, logger)
+    sys.exit(1 if failed else 0)
 
-    # -----------------------------------------------------------
-    # Normal analysis flow
-    # -----------------------------------------------------------
-    try:
-        # Tool-run failures from this analysis (empty when results come from cache;
-        # a failure that occurred during a cached run survives as an ERROR violation).
-        failures = []
-        # Check cache first for normal runs
-        if cache and cache_is_valid():
-            print(CACHE_HIT_MESSAGE, file=sys.stderr)
-            all_violations, all_file_paths = cache.load_all_with_paths()
-            total_file_count = len(all_file_paths)
+
+def _report(report: ReportConfig, output_format: str) -> bool:
+    reporter = Reporter(report)
+    return reporter.report_json() if output_format == 'json' else reporter.report()
+
+
+def _log_analysis_request(analysis: AnalyzerConfig, logger: Logger) -> None:
+    languages = [analysis.languages] if isinstance(analysis.languages, str) else analysis.languages
+    extensions = dict.fromkeys(
+        ext for language in languages for ext in FileDiscovery.LANGUAGE_EXTENSIONS.get(language.lower(), [])
+    )
+    logger.info(f"\n{'=' * 60}")
+    logger.info("  CLI Code Analyzer")
+    logger.info(f"  Path: {analysis.path}")
+    if analysis.filter_files:
+        if len(analysis.filter_files) == 1:
+            logger.info(f"  File filter: {next(iter(analysis.filter_files))}")
         else:
-            # Collect all extensions for the requested languages
-            all_extensions = []
-            for lang in languages:
-                for ext in FileDiscovery.LANGUAGE_EXTENSIONS.get(lang.lower(), []):
-                    if ext not in all_extensions:
-                        all_extensions.append(ext)
-            ext_str = ", ".join(all_extensions) if all_extensions else "unknown"
-            lang_str = ", ".join(languages)
+            logger.info(f"  File filter: {len(analysis.filter_files)} file(s) (--only-changed)")
+    logger.info(f"  Language: {', '.join(languages)}")
+    logger.info(f"  Extensions: {', '.join(extensions) or 'unknown'}")
+    logger.info(f"{'=' * 60}")
 
-            logger.info(f"\n{'=' * 60}")
-            logger.info("  CLI Code Analyzer")
-            logger.info(f"  Path: {args.path}")
-            if filter_files:
-                if len(filter_files) == 1:
-                    logger.info(f"  File filter: {next(iter(filter_files))}")
-                else:
-                    logger.info(f"  File filter: {len(filter_files)} file(s) (--only-changed)")
-            logger.info(f"  Language: {lang_str}")
-            logger.info(f"  Extensions: {ext_str}")
-            logger.info(f"{'=' * 60}")
 
-            analyzer = CodeAnalyzer(AnalyzerConfig(
-                languages=languages,
-                path=args.path,
-                rules_file=args.rules,
-                output_folder=output_folder,
-                cli_log_level=cli_log_level,
-                max_errors=args.maxamountoferrors,
-                filter_files=filter_files,
-                filter_mode=filter_mode,
-                discovered_files=discovered_files if args.only_changed else None,
-                changed_analysis_timings=(
-                    ChangedAnalysisTimings(
-                        changed_file_selection_seconds=changed_file_selection_seconds,
-                        candidate_discovery_seconds=candidate_discovery_seconds,
-                    )
-                    if report_stage_timings
-                    else None
-                ),
-                logger=logger,
-                only_analyzers=only_analyzers,
-            ))
-            analyzer.analyze()
-
-            all_violations = analyzer.get_violations()
-            total_file_count = analyzer.get_file_count()
-            all_file_paths = analyzer.get_analyzed_file_paths()
-            failures = analyzer.get_failures()
-
-            # Save to cache whenever output folder is set (keeps cache fresh for --file queries)
-            if cache and not failures:
-                logger.info("Saving results to violation cache...")
-                cache.save(
-                    all_violations,
-                    rules_hash,
-                    languages,
-                    args.path,
-                    all_file_paths,
-                    scope_files=filter_files,
-                )
-            elif cache:
-                logger.info(f"Skipping violation cache: {len(failures)} tool(s) failed")
-
-        # Generate report
-        reporter_log_level = resolve_reporter_log_level(cli_log_level, args.rules)
-        reporter = Reporter(ReportConfig(
-            violations=all_violations,
-            file_count=total_file_count,
-            output_level=output_level,
-            log_level=reporter_log_level,
-            output_folder=output_folder,
-            max_errors=args.maxamountoferrors,
-            logger=logger,
-            failures=failures,
-            fail_on_findings=args.fail_on_findings,
-            fail_on_warnings=args.fail_on_warnings,
-            fail_on=fail_on,
-        ))
-        if args.format == 'json':
-            has_errors = reporter.report_json()
-        else:
-            has_errors = reporter.report()
-
-        # Show analyzed files summary (always) and list (if requested)
-        found_extensions = sorted({Path(fp).suffix for fp in all_file_paths if Path(fp).suffix})
-        found_ext_str = ", ".join(found_extensions)
-        logger.info(f"\nAnalyzed files ({len(all_file_paths)}) [{found_ext_str}]")
-        if args.list_files:
-            for fp in all_file_paths:
-                logger.info(f"- {fp}")
-
-        # Exit non-zero when reported findings meet the configured fail_on threshold.
-        sys.exit(1 if has_errors else 0)
-
-    except ValueError as e:
-        logger.error(f"Error: {e}")
-        sys.exit(1)
-    except Exception as e:
-        logger.error(f"Unexpected error: {e}")
-        sys.exit(1)
+def _log_analyzed_files(paths: list[str], list_files: bool, logger: Logger) -> None:
+    extensions = ", ".join(sorted({Path(path).suffix for path in paths if Path(path).suffix}))
+    logger.info(f"\nAnalyzed files ({len(paths)}) [{extensions}]")
+    if list_files:
+        for path in paths:
+            logger.info(f"- {path}")
