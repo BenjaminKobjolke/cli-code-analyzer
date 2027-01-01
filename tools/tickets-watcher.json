@@ -51,5 +51,6 @@
     "tools\\run_integration_tests.bat": "test",
     "tools\\analyze_changed_and_new_files.bat": "code_quality"
   },
-  "project_id": 12287
+  "project_id": 12287,
+  "analysis_test_timeout_seconds": 570
 }
