@@ -173,15 +173,44 @@ Override thresholds for specific files:
 ## Output Format
 
 ### Console
+
+Each executed batch logs its effective targets and subprocess time. This changed-file run
+selected one Dart file and scanned its parent directory.
+
 ```
 Checking dart_code_linter metrics...
-Running dart_code_linter analysis on 'lib'...
-Metrics report saved to a fresh per-batch report directory
-
-Dart Code Linter found 8 metric violation(s)
-Dart Code Linter report saved to: code_analysis_results/dart_code_linter.csv
-Cleaned up: code_analysis_results/code_analysis
+Dart Code Linter start batch=1/1 selected=1 fallback=no package=. targets=1 [lib/widgets]
+Dart Code Linter done batch=1/1 selected=1 fallback=no elapsed=0.420s exit=0 package=. targets=1 [lib/widgets]
+Dart Code Linter found 1 metric violation(s)
 ```
+
+If the narrowed report omits a selected file, the analyzer retries the configured directory.
+The retry reports `fallback=yes`. An initial scan of all `lib`, such as when a selected file
+sits directly under `lib`, reports `fallback=no`.
+
+```
+Dart Code Linter start batch=1/1 selected=1 fallback=no package=. targets=1 [lib/widgets]
+Dart Code Linter done batch=1/1 selected=1 fallback=no elapsed=0.120s exit=0 package=. targets=1 [lib/widgets]
+Selected files are missing from the folder report. Retrying the configured directory.
+Dart Code Linter start batch=1/1 selected=1 fallback=yes package=. targets=1 [lib]
+Dart Code Linter done batch=1/1 selected=1 fallback=yes elapsed=2.350s exit=0 package=. targets=1 [lib]
+```
+
+`selected` counts the files in the filtered package scope after excluding generated files and
+files outside `analyze_path`. It covers the whole selection across batches and retries.
+Unfiltered runs show `selected=all`. Each `targets` count applies to that batch. The package
+is relative to the analysis root (`.` for the root package), and targets are relative to the
+package. Long paths or target lists end with `...` within the 200-character line limit.
+Paths that cannot be made relative appear as `<relative unavailable>`.
+
+`elapsed` measures the subprocess call in seconds, including startup and wait. Report
+validation and cleanup happen afterward. A launch or subprocess error appears as `failed`
+with its exit status or `exit=error` if there is no status.
+
+The summaries appear on uncached runs that execute the linter and follow the existing
+`--file` and JSON quiet modes. In Tickets Watcher, look under **Longest waits** in the
+first-pass `checks/code-quality-timing.md` trace. The watcher retains the longest waits and
+their surrounding lines, so fast batches may be absent from the trace.
 
 ### CSV Output (`dart_code_linter.csv`)
 

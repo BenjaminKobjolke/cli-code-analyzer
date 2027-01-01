@@ -4,13 +4,16 @@ Dart Code Linter (DCM) rule for Flutter/Dart code metrics analysis
 
 import shutil
 import tempfile
+from dataclasses import replace
 from pathlib import Path
+from time import perf_counter
 from typing import Any, ClassVar
 
 import yaml
 
 from models import RuleResult, Severity, Violation
 from rules.context import RuleContext
+from rules.dart_code_linter_execution import METRICS_EXIT_CODES, DartLinterExecution
 from rules.dart_code_linter_report import (
     MetricsRecord,
     load_metrics_records,
@@ -93,28 +96,35 @@ class DartCodeLinterRule(DartPackageRule):
     def _run_dart_code_linter(self, dart_cmd: list[str], scope: DartAnalysisScope) -> RuleResult:
         """Execute dart_code_linter and return parsed violations."""
         analyze_path = self.config.get('analyze_path', 'lib')
-        self.logger.info(f"Running dart_code_linter analysis on '{analyze_path}'...")
-
         working_dir = self.project_root or self.base_path
         if working_dir is None:
             return self._failed("Dart package path is not available")
         package_root = working_dir.resolve()
         command_paths = scope.command_paths(package_root)
         narrowed = scope.filtered and command_paths != (analyze_path,)
+        selected = set(scope.files) if scope.filtered and scope.files is not None else None
+        execution = DartLinterExecution(
+            analysis_root=(self.base_path or package_root).resolve(),
+            package_root=package_root,
+            selected_count=len(selected) if selected is not None else None,
+        )
         base_output = self.output_folder or package_root
         report_parent = (base_output / 'code_analysis').resolve()
         try:
             report_parent.mkdir(parents=True, exist_ok=True)
             records = merge_metrics_records(
-                self._collect_batches(dart_cmd, command_paths, report_parent, allow_blank=narrowed), package_root)
-            selected = set(scope.files) if scope.filtered and scope.files is not None else None
+                self._collect_batches(dart_cmd, command_paths, report_parent, execution, allow_blank=narrowed),
+                package_root,
+            )
             reported = {canonical_report_path(record.path, package_root) for record in records}
             missing = (selected or set()) - reported
             if narrowed and missing:
                 # The linter also exits 0 when it found no files, so only a full run proves an exclusion.
-                self.logger.info("Selected files are missing from the folder report; checking the full analyze_path")
+                self.logger.info("Selected files are missing from the folder report. Retrying the configured directory.")
                 records = merge_metrics_records(
-                    self._collect_batches(dart_cmd, (analyze_path,), report_parent), package_root)
+                    self._collect_batches(dart_cmd, (analyze_path,), report_parent, replace(execution, fallback=True)),
+                    package_root,
+                )
             violations = self._filter_violations_by_log_level(
                 self._records_to_violations(records, package_root, selected)
             )
@@ -136,7 +146,7 @@ class DartCodeLinterRule(DartPackageRule):
                     pass
 
     def _collect_batches(self, dart_cmd: list[str], command_paths: tuple[str, ...], report_parent: Path,
-                         allow_blank: bool = False) -> list[list[MetricsRecord]]:
+                         execution: DartLinterExecution, *, allow_blank: bool = False) -> list[list[MetricsRecord]]:
         """Run the linter per command batch, each with a fresh report; raise on untrusted output."""
         working_dir = self.project_root or self.base_path
         collected = []
@@ -150,15 +160,21 @@ class DartCodeLinterRule(DartPackageRule):
         for index, batch in enumerate(batches):
             report_dir = Path(tempfile.mkdtemp(prefix=f'dart-code-linter-{index}-', dir=report_parent))
             report_json = report_dir / 'report.json'
-            cmd = [
-                *dart_cmd, 'run', 'dart_code_linter:metrics', 'analyze',
-                '--fatal-warnings', '--fatal-style', '--reporter=json',
-                f'--json-path={report_dir / "report"}',
-                *batch[len(template_cmd):],
-            ]
+            targets = batch[len(template_cmd):]
+            cmd = [*template_cmd[:-1], f'--json-path={report_dir / "report"}', *targets]
             try:
-                result = self._run_subprocess(cmd, working_dir)
-                if result.returncode not in {0, 1, 2, 3}:
+                self.logger.info(execution.format_batch(index + 1, len(batches), targets))
+                result = None
+                start = perf_counter()
+                try:
+                    result = self._run_subprocess(cmd, working_dir)
+                finally:
+                    elapsed = perf_counter() - start
+                    self.logger.info(execution.format_batch(
+                        index + 1, len(batches), targets, elapsed=elapsed,
+                        returncode=result.returncode if result is not None else None,
+                    ))
+                if result.returncode not in METRICS_EXIT_CODES:
                     raise ValueError(
                         f"dart_code_linter failed (exit {result.returncode}): "
                         f"{(result.stderr or '').strip()[:300]}"

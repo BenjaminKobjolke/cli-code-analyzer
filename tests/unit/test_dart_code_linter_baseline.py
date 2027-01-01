@@ -18,7 +18,7 @@ def _record(path: str, function: str, value: int) -> dict:
             "functions": {function: {"metrics": [{"metricsId": "cyclomatic-complexity", "value": value}]}}}
 
 
-def test_filtered_package_run_only_observes_selected_baseline_entry(tmp_path: Path, monkeypatch) -> None:
+def test_filtered_package_run_only_observes_selected_baseline_entry(tmp_path: Path, monkeypatch, capsys) -> None:
     (tmp_path / "pubspec.yaml").write_text("name: sample\n", encoding="utf-8")
     selected = tmp_path / "lib" / "selected.dart"
     neighbor = tmp_path / "lib" / "neighbor.dart"
@@ -33,7 +33,7 @@ def test_filtered_package_run_only_observes_selected_baseline_entry(tmp_path: Pa
     rule = DartCodeLinterRule(RuleContext(
         config=config,
         base_path=tmp_path,
-        logger=Logger(quiet=True),
+        logger=Logger(),
         filter_files={"lib/selected.dart"},
         exception_baseline=baseline,
     ))
@@ -56,16 +56,19 @@ def test_filtered_package_run_only_observes_selected_baseline_entry(tmp_path: Pa
     assert result.status == RuleStatus.OK
     assert {key.file for key in baseline._observed} == {"lib/selected.dart"}
     assert commands[0][-1] == "lib"
+    output = capsys.readouterr().out
+    assert "start batch=1/1 selected=1 fallback=no package=. targets=1 [lib]" in output
+    assert "fallback=yes" not in output
     assert not (tmp_path / "code_analysis").exists()
 
 
-def test_empty_filtered_scope_skips_tool_and_report_directory(tmp_path: Path, monkeypatch) -> None:
+def test_empty_filtered_scope_skips_tool_and_report_directory(tmp_path: Path, monkeypatch, capsys) -> None:
     (tmp_path / "pubspec.yaml").write_text("name: sample\n", encoding="utf-8")
     rule = DartCodeLinterRule(RuleContext(
         config={"auto_install": True},
         base_path=tmp_path,
         output_folder=tmp_path / "out",
-        logger=Logger(quiet=True),
+        logger=Logger(),
         filter_files={"lib/missing.dart"},
     ))
     monkeypatch.setattr(rule, "_get_dart_command", lambda: (_ for _ in ()).throw(AssertionError("resolved tool")))
@@ -76,6 +79,7 @@ def test_empty_filtered_scope_skips_tool_and_report_directory(tmp_path: Path, mo
     assert result.status == RuleStatus.OK
     assert result.violations == []
     assert not (tmp_path / "out").exists()
+    assert "batch=" not in capsys.readouterr().out
 
 
 def test_missing_fresh_report_is_failure_even_if_an_old_report_exists(tmp_path: Path, monkeypatch) -> None:
@@ -96,7 +100,7 @@ def test_missing_fresh_report_is_failure_even_if_an_old_report_exists(tmp_path: 
     assert "fresh report" in result.message
 
 
-def test_later_failed_batch_does_not_observe_partial_baseline(tmp_path: Path, monkeypatch) -> None:
+def test_later_failed_batch_does_not_observe_partial_baseline(tmp_path: Path, monkeypatch, capsys) -> None:
     (tmp_path / "pubspec.yaml").write_text("name: sample\n", encoding="utf-8")
     first = tmp_path / "lib" / "a" / "a.dart"
     second = tmp_path / "lib" / "b" / "b.dart"
@@ -108,7 +112,7 @@ def test_later_failed_batch_does_not_observe_partial_baseline(tmp_path: Path, mo
     rule = DartCodeLinterRule(RuleContext(
         config={"metrics": {"cyclomatic-complexity": {"warning": 3, "error": 5}}},
         base_path=tmp_path,
-        logger=Logger(quiet=True),
+        logger=Logger(),
         filter_files={"lib/a/a.dart", "lib/b/b.dart"},
         exception_baseline=baseline,
     ))
@@ -135,6 +139,10 @@ def test_later_failed_batch_does_not_observe_partial_baseline(tmp_path: Path, mo
     assert result.status == RuleStatus.FAILED
     assert call_count == 2
     assert baseline._observed == {}
+    output = capsys.readouterr().out
+    assert "done batch=1/2 selected=2 fallback=no elapsed=" in output
+    assert "failed batch=2/2 selected=2 fallback=no elapsed=" in output
+    assert "exit=4 package=. targets=1 [lib/b]" in output
 
 
 @pytest.mark.parametrize(("exit_code", "full_records", "status", "targets"), [
@@ -144,7 +152,7 @@ def test_later_failed_batch_does_not_observe_partial_baseline(tmp_path: Path, mo
     (3, None, RuleStatus.FAILED, ["lib/feature"]),
 ], ids=["excluded-in-full-run", "found-by-full-run", "full-run-blank", "diagnostics-exit"])
 def test_file_missing_from_folder_report_is_checked_against_full_run(
-    tmp_path: Path, monkeypatch, exit_code: int, full_records: list[dict] | None,
+    tmp_path: Path, monkeypatch, capsys, exit_code: int, full_records: list[dict] | None,
     status: RuleStatus, targets: list[str],
 ) -> None:
     (tmp_path / "pubspec.yaml").write_text("name: sample\n", encoding="utf-8")
@@ -153,7 +161,7 @@ def test_file_missing_from_folder_report_is_checked_against_full_run(
     dart_file.touch()
     rule = DartCodeLinterRule(RuleContext(
         config={"metrics": {"cyclomatic-complexity": {"warning": 3, "error": 5}}},
-        base_path=tmp_path, logger=Logger(quiet=True), filter_files={"lib/feature/a.dart"}))
+        base_path=tmp_path, logger=Logger(), filter_files={"lib/feature/a.dart"}))
     monkeypatch.setattr(rule, "_get_dart_command", lambda: ["dart"])
     monkeypatch.setattr(rule, "_check_dart_code_linter_installed", lambda: True)
     scanned = []
@@ -171,5 +179,12 @@ def test_file_missing_from_folder_report_is_checked_against_full_run(
 
     assert result.status == status
     assert scanned == targets
+    output = capsys.readouterr().out
+    assert f"start batch=1/1 selected=1 fallback=no package=. targets=1 [{scanned[0]}]" in output
+    if len(scanned) == 2:
+        assert f"start batch=1/1 selected=1 fallback=yes package=. targets=1 [{scanned[1]}]" in output
+        assert "done batch=1/1 selected=1 fallback=yes elapsed=" in output
+    if status == RuleStatus.FAILED:
+        assert "Error running dart_code_linter:" in output
     expected = ["lib/feature/a.dart"] if full_records and full_records[0]["path"] == "lib/feature/a.dart" else []
     assert [item.file_path.replace("\\", "/") for item in result.violations] == expected
