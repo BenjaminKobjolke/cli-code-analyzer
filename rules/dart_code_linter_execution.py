@@ -21,9 +21,9 @@ class DartLinterExecution:
 
     def format_batch(
         self, index: int, total: int, targets: list[str], *, elapsed: float | None = None,
-        returncode: int | None = None,
+        returncode: int | None = None, report_file_count: int | None = None,
     ) -> str:
-        """Render scope and subprocess timing before the bounded path preview."""
+        """Render scope, subprocess timing, and validated report coverage before the path preview."""
         selected = "all" if self.selected_count is None else str(self.selected_count)
         fallback = "yes" if self.fallback else "no"
         phase = "start"
@@ -31,7 +31,8 @@ class DartLinterExecution:
         if elapsed is not None:
             phase = "done" if returncode in METRICS_EXIT_CODES else "failed"
             exit_label = "error" if returncode is None else str(returncode)
-            timing = f" elapsed={elapsed:.3f}s exit={exit_label}"
+            report_files = "unavailable" if report_file_count is None else str(report_file_count)
+            timing = f" elapsed={elapsed:.3f}s exit={exit_label} report_files={report_files}"
         package = _abbreviate(_relative_label(self.package_root, self.analysis_root), _MAX_PACKAGE_LENGTH)
         prefix = (f"Dart Code Linter {phase} batch={index}/{total} selected={selected} fallback={fallback}"
                   f"{timing} package={package} targets={len(targets)} [")

@@ -58,6 +58,7 @@ def test_filtered_package_run_only_observes_selected_baseline_entry(tmp_path: Pa
     assert commands[0][-1] == "lib"
     output = capsys.readouterr().out
     assert "start batch=1/1 selected=1 fallback=no package=. targets=1 [lib]" in output
+    assert "exit=0 report_files=2 package=. targets=1 [lib]" in output
     assert "fallback=yes" not in output
     assert not (tmp_path / "code_analysis").exists()
 
@@ -139,20 +140,25 @@ def test_later_failed_batch_does_not_observe_partial_baseline(tmp_path: Path, mo
     assert result.status == RuleStatus.FAILED
     assert call_count == 2
     assert baseline._observed == {}
+    assert "failed (exit 4): native failure" in result.message
+    assert not (tmp_path / "code_analysis").exists()
     output = capsys.readouterr().out
-    assert "done batch=1/2 selected=2 fallback=no elapsed=" in output
-    assert "failed batch=2/2 selected=2 fallback=no elapsed=" in output
-    assert "exit=4 package=. targets=1 [lib/b]" in output
+    completed = [line for line in output.splitlines() if "elapsed=" in line]
+    assert len(completed) == 2
+    assert "done batch=1/2 selected=2 fallback=no elapsed=" in completed[0]
+    assert "exit=0 report_files=1 package=. targets=1 [lib/a]" in completed[0]
+    assert "failed batch=2/2 selected=2 fallback=no elapsed=" in completed[1]
+    assert "exit=4 report_files=unavailable package=. targets=1 [lib/b]" in completed[1]
 
 
-@pytest.mark.parametrize(("exit_code", "full_records", "status", "targets"), [
-    (0, [_record("lib/other.dart", "other()", 9)], RuleStatus.OK, ["lib/feature", "lib"]),
-    (0, [_record("lib/feature/a.dart", "a()", 9)], RuleStatus.OK, ["lib/feature", "lib"]),
-    (0, None, RuleStatus.FAILED, ["lib/feature", "lib"]),
-    (3, None, RuleStatus.FAILED, ["lib/feature"]),
-], ids=["excluded-in-full-run", "found-by-full-run", "full-run-blank", "diagnostics-exit"])
+@pytest.mark.parametrize(("exit_code", "folder_report", "full_records", "status", "targets"), [
+    (0, "", [_record("lib/other.dart", "other()", 9)], RuleStatus.OK, ["lib/feature", "lib"]),
+    (0, '{"records": []}', [_record("lib/feature/a.dart", "a()", 9)], RuleStatus.OK, ["lib/feature", "lib"]),
+    (0, "", None, RuleStatus.FAILED, ["lib/feature", "lib"]),
+    (3, "", None, RuleStatus.FAILED, ["lib/feature"]),
+], ids=["excluded-in-full-run", "validated-empty-then-found", "full-run-blank", "diagnostics-exit"])
 def test_file_missing_from_folder_report_is_checked_against_full_run(
-    tmp_path: Path, monkeypatch, capsys, exit_code: int, full_records: list[dict] | None,
+    tmp_path: Path, monkeypatch, capsys, exit_code: int, folder_report: str, full_records: list[dict] | None,
     status: RuleStatus, targets: list[str],
 ) -> None:
     (tmp_path / "pubspec.yaml").write_text("name: sample\n", encoding="utf-8")
@@ -169,8 +175,9 @@ def test_file_missing_from_folder_report_is_checked_against_full_run(
     def run(command: list[str], _cwd: Path) -> subprocess.CompletedProcess:
         scanned.append(command[-1])
         prefix = next(part.split("=", 1)[1] for part in command if part.startswith("--json-path="))
-        blank = command[-1] != "lib" or full_records is None
-        Path(f"{prefix}.json").write_text("" if blank else json.dumps({"records": full_records}), encoding="utf-8")
+        full_report = "" if full_records is None else json.dumps({"records": full_records})
+        report = full_report if command[-1] == "lib" else folder_report
+        Path(f"{prefix}.json").write_text(report, encoding="utf-8")
         return subprocess.CompletedProcess(command, exit_code, "", "")
 
     monkeypatch.setattr(rule, "_run_subprocess", run)
@@ -179,12 +186,21 @@ def test_file_missing_from_folder_report_is_checked_against_full_run(
 
     assert result.status == status
     assert scanned == targets
+    assert not (tmp_path / "code_analysis").exists()
     output = capsys.readouterr().out
+    completed = [line for line in output.splitlines() if "elapsed=" in line]
+    assert len(completed) == len(scanned)
+    folder_count = "0" if folder_report else "unavailable"
+    assert "done batch=1/1 selected=1 fallback=no elapsed=" in completed[0]
+    assert f"exit={exit_code} report_files={folder_count} package=. targets=1 [lib/feature]" in completed[0]
     assert f"start batch=1/1 selected=1 fallback=no package=. targets=1 [{scanned[0]}]" in output
     if len(scanned) == 2:
         assert f"start batch=1/1 selected=1 fallback=yes package=. targets=1 [{scanned[1]}]" in output
-        assert "done batch=1/1 selected=1 fallback=yes elapsed=" in output
+        full_count = "unavailable" if full_records is None else str(len(full_records))
+        assert "done batch=1/1 selected=1 fallback=yes elapsed=" in completed[1]
+        assert f"exit=0 report_files={full_count} package=. targets=1 [lib]" in completed[1]
     if status == RuleStatus.FAILED:
         assert "Error running dart_code_linter:" in output
+        assert "cannot read metrics report" in result.message
     expected = ["lib/feature/a.dart"] if full_records and full_records[0]["path"] == "lib/feature/a.dart" else []
     assert [item.file_path.replace("\\", "/") for item in result.violations] == expected

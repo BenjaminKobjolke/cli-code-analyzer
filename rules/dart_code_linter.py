@@ -164,32 +164,35 @@ class DartCodeLinterRule(DartPackageRule):
             cmd = [*template_cmd[:-1], f'--json-path={report_dir / "report"}', *targets]
             try:
                 self.logger.info(execution.format_batch(index + 1, len(batches), targets))
-                result = None
+                returncode = None
+                report_file_count = None
                 start = perf_counter()
                 try:
-                    result = self._run_subprocess(cmd, working_dir)
+                    try:
+                        result = self._run_subprocess(cmd, working_dir)
+                    finally:
+                        elapsed = perf_counter() - start
+                    returncode = result.returncode
+                    if returncode not in METRICS_EXIT_CODES:
+                        raise ValueError(
+                            f"dart_code_linter failed (exit {returncode}): "
+                            f"{(result.stderr or '').strip()[:300]}"
+                        )
+                    if not report_json.is_file():
+                        raise ValueError(f"dart_code_linter did not generate a fresh report.json (exit {returncode})")
+                    blank_success = returncode == 0 and report_json.stat().st_size == 0
+                    if allow_blank and blank_success:
+                        continue  # its JSON reporter writes nothing when there are no records
+                    records = load_metrics_records(report_json)
+                    if returncode == 3 and not records:
+                        raise ValueError("dart_code_linter returned diagnostics without metrics records")
+                    report_file_count = len(merge_metrics_records([records], execution.package_root))
+                    collected.append(records)
                 finally:
-                    elapsed = perf_counter() - start
                     self.logger.info(execution.format_batch(
                         index + 1, len(batches), targets, elapsed=elapsed,
-                        returncode=result.returncode if result is not None else None,
+                        returncode=returncode, report_file_count=report_file_count,
                     ))
-                if result.returncode not in METRICS_EXIT_CODES:
-                    raise ValueError(
-                        f"dart_code_linter failed (exit {result.returncode}): "
-                        f"{(result.stderr or '').strip()[:300]}"
-                    )
-                if not report_json.is_file():
-                    raise ValueError(
-                        f"dart_code_linter did not generate a fresh report.json (exit {result.returncode})"
-                    )
-                blank_success = result.returncode == 0 and report_json.stat().st_size == 0
-                if allow_blank and blank_success:
-                    continue  # its JSON reporter writes nothing when there are no records
-                records = load_metrics_records(report_json)
-                if result.returncode == 3 and not records:
-                    raise ValueError("dart_code_linter returned diagnostics without metrics records")
-                collected.append(records)
             finally:
                 if not self.config.get('keep_report', False) and report_dir.exists():
                     try:

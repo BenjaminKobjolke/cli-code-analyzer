@@ -174,13 +174,14 @@ Override thresholds for specific files:
 
 ### Console
 
-Each executed batch logs its effective targets and subprocess time. This changed-file run
-selected one Dart file and scanned its parent directory.
+Each executed batch logs its effective targets, subprocess time, and the number of files
+present in its validated report. This changed-file run selected one Dart file and scanned
+its parent directory. The report also included an unchanged neighbor.
 
 ```
 Checking dart_code_linter metrics...
 Dart Code Linter start batch=1/1 selected=1 fallback=no package=. targets=1 [lib/widgets]
-Dart Code Linter done batch=1/1 selected=1 fallback=no elapsed=0.420s exit=0 package=. targets=1 [lib/widgets]
+Dart Code Linter done batch=1/1 selected=1 fallback=no elapsed=0.420s exit=0 report_files=2 package=. targets=1 [lib/widgets]
 Dart Code Linter found 1 metric violation(s)
 ```
 
@@ -190,10 +191,10 @@ sits directly under `lib`, reports `fallback=no`.
 
 ```
 Dart Code Linter start batch=1/1 selected=1 fallback=no package=. targets=1 [lib/widgets]
-Dart Code Linter done batch=1/1 selected=1 fallback=no elapsed=0.120s exit=0 package=. targets=1 [lib/widgets]
+Dart Code Linter done batch=1/1 selected=1 fallback=no elapsed=0.120s exit=0 report_files=unavailable package=. targets=1 [lib/widgets]
 Selected files are missing from the folder report. Retrying the configured directory.
 Dart Code Linter start batch=1/1 selected=1 fallback=yes package=. targets=1 [lib]
-Dart Code Linter done batch=1/1 selected=1 fallback=yes elapsed=2.350s exit=0 package=. targets=1 [lib]
+Dart Code Linter done batch=1/1 selected=1 fallback=yes elapsed=2.350s exit=0 report_files=143 package=. targets=1 [lib]
 ```
 
 `selected` counts the files in the filtered package scope after excluding generated files and
@@ -203,14 +204,23 @@ is relative to the analysis root (`.` for the root package), and targets are rel
 package. Long paths or target lists end with `...` within the 200-character line limit.
 Paths that cannot be made relative appear as `<relative unavailable>`.
 
-`elapsed` measures the subprocess call in seconds, including startup and wait. Report
-validation and cleanup happen afterward. A launch or subprocess error appears as `failed`
-with its exit status or `exit=error` if there is no status.
+`report_files` counts distinct canonical file paths in that batch's validated report before
+selection. Multiple spellings of the same path count once within the batch. The count includes
+unchanged files in the report. Finding selection still uses the selected files. The count covers
+only files represented by report records. A validated empty report shows `report_files=0`.
+Missing or unvalidated reports show `report_files=unavailable`, including a blank narrowed
+report that triggers the retry. Each retry has its own count.
+
+The completion line appears after the report validation attempt. `elapsed` measures only the
+subprocess call in seconds, including startup and wait. `done` means the subprocess exited
+with an accepted code. A launch or subprocess error appears as `failed` with its exit status
+or `exit=error` if there is no status.
 
 The summaries appear on uncached runs that execute the linter and follow the existing
 `--file` and JSON quiet modes. In Tickets Watcher, look under **Longest waits** in the
 first-pass `checks/code-quality-timing.md` trace. The watcher retains the longest waits and
-their surrounding lines, so fast batches may be absent from the trace.
+their surrounding lines, so fast batches may be absent from the trace. The Watcher's measured
+wait can include report validation. The batch's `elapsed` excludes validation and cleanup.
 
 ### CSV Output (`dart_code_linter.csv`)
 
