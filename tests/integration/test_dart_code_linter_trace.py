@@ -3,12 +3,11 @@
 import json
 import os
 import re
-import shlex
 import subprocess
 import sys
 from functools import partial
 from pathlib import Path
-from time import perf_counter, sleep
+from time import sleep
 from unittest.mock import patch
 
 import pytest
@@ -23,6 +22,8 @@ from tests.dart_code_linter_fixtures import (
 )
 from tests.flutter_sdk_fixtures import make_dart_sdk, write_fixture
 from tests.integration.conftest import GitCheckout
+from tests.watcher_trace_fixtures import capture_watcher_trace
+from tests.watcher_trace_fixtures import watcher_source as watcher_source
 
 ANALYZER = Path(__file__).resolve().parents[2]
 COMMAND_LIMIT_SECONDS = 45
@@ -132,51 +133,21 @@ def test_cli_batch_logging_and_quiet_output(
         assert output.out == ""
 
 
-@pytest.fixture
-def watcher_source(monkeypatch: pytest.MonkeyPatch) -> None:
-    source = os.environ.get("DART_LINTER_WATCHER_SRC")
-    if not source:
-        pytest.skip("set DART_LINTER_WATCHER_SRC to the Tickets Watcher src directory to capture traces")
-    assert (Path(source) / "tickets_watcher").is_dir(), source
-    monkeypatch.syspath_prepend(source)
-
-
 def _capture_trace(checkout: GitCheckout, cli_args: list[str], dart: Path, *, fallback: bool = False) -> str:
-    from tickets_watcher.analysis_command_kind import AnalysisCommand, CommandKind
-    from tickets_watcher.analysis_command_run import AnalysisCommandRun
-    from tickets_watcher.clock import SystemClock
-    from tickets_watcher.code_quality_timing import write_pass_trace
-    from tickets_watcher.constants import (
-        CHECK_CODE_QUALITY_TIMING,
-        TIMING_LINE_MAX_CHARS,
-    )
-    from tickets_watcher.output_timeline import OutputTimeline, render_timings
-    from tickets_watcher.process_runner import SubprocessCommandClient
-    from tickets_watcher.ticket_files import TicketFolder
-
     entry_point = [str(ANALYZER / "main.py")]
     if fallback:
         entry_point = ["-c", "from tests.integration.test_dart_code_linter_trace import run_fallback_cli; run_fallback_cli()"]
     argv = [sys.executable, "-u", *entry_point, *cli_args, "--only-changed"]
-    command = subprocess.list2cmdline(argv) if os.name == "nt" else shlex.join(argv)
-    timeline = OutputTimeline(perf_counter)
-    runner = AnalysisCommandRun(SubprocessCommandClient(COMMAND_LIMIT_SECONDS), SystemClock())
-    result = runner.run(
-        AnalysisCommand(command, CommandKind.CODE_QUALITY), checkout.root, COMMAND_LIMIT_SECONDS,
-        lambda: False, timeline.feed,
-        env={"PATH": _path_with_sdk(dart), "PYTHONPATH": str(ANALYZER) + os.pathsep + os.environ.get("PYTHONPATH", "")},
+    result = capture_watcher_trace(
+        argv, checkout.root, COMMAND_LIMIT_SECONDS, env={"PATH": _path_with_sdk(dart)},
     )
-    assert result.output.return_code == 1, (result.output.stdout, result.output.stderr)
-    assert "Dart Code Linter found 1 metric violation(s)" in result.output.stdout, result.output.stdout
-    assert "Tool execution failures" not in result.output.stdout
-    assert not result.output.timed_out
-    timing = timeline.finish(command, result.seconds, COMMAND_LIMIT_SECONDS, result.output.timed_out)
-    folder = TicketFolder(checkout.root, 1)
-    write_pass_trace(folder, 1, render_timings([timing]))
-    trace = folder.check_file(CHECK_CODE_QUALITY_TIMING).read_text(encoding="utf-8")
-    for line in result.output.stdout.splitlines():
+    assert result.return_code == 1, (result.stdout, result.stderr)
+    assert "Dart Code Linter found 1 metric violation(s)" in result.stdout, result.stdout
+    assert "Tool execution failures" not in result.stdout
+    trace = result.markdown
+    for line in result.stdout.splitlines():
         if line.startswith("Dart Code Linter ") and " batch=" in line:
-            assert len(line) <= TIMING_LINE_MAX_CHARS
+            assert len(line) <= result.excerpt_limit
             assert f"`{line}`" in trace
     return trace
 

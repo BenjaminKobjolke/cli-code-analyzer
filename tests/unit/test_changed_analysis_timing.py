@@ -145,7 +145,7 @@ def test_only_changed_git_error_keeps_existing_error(monkeypatch, tmp_path, caps
         (True, "text", None, True),
     ],
 )
-def test_stage_timings_are_limited_to_uncached_full_text_only_changed_runs(
+def test_fresh_stage_summaries_only_appear_in_full_text_only_changed_runs(
     monkeypatch, tmp_path, only_changed, output_format, only_analyzers, cache_hit,
 ):
     output = _run_analysis(
@@ -156,3 +156,8 @@ def test_stage_timings_are_limited_to_uncached_full_text_only_changed_runs(
         cache_hit=cache_hit,
     )
     assert "Stage timing:" not in output
+    if cache_hit:
+        assert "Cache timing: lookup done outcome=hit elapsed=" in output
+        assert "post-run-" not in output
+    else:
+        assert "Cache timing:" not in output

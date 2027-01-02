@@ -14,9 +14,9 @@ class Logger:
         self.quiet = quiet
         self.stream = stream
 
-    def info(self, msg: str = ""):
+    def info(self, msg: str = "", *, flush: bool = False) -> None:
         if not self.quiet:
-            print(msg, file=self.stream)
+            print(msg, file=self.stream, flush=flush)
 
     def warning(self, msg: str = ""):
         if not self.quiet:

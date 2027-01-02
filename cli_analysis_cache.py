@@ -8,6 +8,13 @@ from typing import TYPE_CHECKING
 from analyzer_fingerprint import ANALYZER_ROOT
 from analyzer_support import discovery_exclude_patterns
 from cache_inputs import CacheInputs, FlutterCacheInputs, capture_cache_inputs
+from cache_stage_timing import (
+    CacheOutcome,
+    CachePhase,
+    CacheStageTiming,
+    PublicationSkip,
+    cache_stage,
+)
 from config import Config
 from file_discovery import FileDiscovery
 from flutter_cache_inputs import capture_flutter_inputs
@@ -27,8 +34,19 @@ _SCOPE_DEPENDENT_RULES = {"pmd_duplicates", "pmd_similar_code", "autohotkey_anal
 _SCOPABLE_PROJECT_RULES = {name for name, _ in PROJECT_WIDE_ANALYZERS} - FILTER_INCAPABLE
 
 
-def capture_analysis_inputs(config: Config, analysis: "AnalyzerConfig") -> CacheInputs | None:
+def capture_analysis_inputs(
+    config: Config, analysis: "AnalyzerConfig", *,
+    timing: CacheStageTiming | None = None, phase: CachePhase = CachePhase.INITIAL_INPUT_CAPTURE,
+) -> CacheInputs | None:
     """Capture the full discovered set plus Flutter-specific inputs when applicable."""
+    with cache_stage(timing, phase) as capture:
+        inputs = _capture_inputs(config, analysis)
+        if inputs is None:
+            capture.outcome = CacheOutcome.UNAVAILABLE
+        return inputs
+
+
+def _capture_inputs(config: Config, analysis: "AnalyzerConfig") -> CacheInputs | None:
     base = Path(analysis.path).resolve()
     languages = [analysis.languages] if isinstance(analysis.languages, str) else analysis.languages
     files = analysis.discovered_files
@@ -52,23 +70,33 @@ def capture_analysis_inputs(config: Config, analysis: "AnalyzerConfig") -> Cache
 
 def publish_analysis_cache(
     cache: "ViolationCache", before: CacheInputs | None, analyzer: "CodeAnalyzer", analysis: "AnalyzerConfig",
-    query: CacheQuery,
+    query: CacheQuery, *, timing: CacheStageTiming | None = None,
 ) -> bool:
     """Save results only when their inputs match the ones available before analysis."""
     if before is None:
-        analyzer.logger.info("Skipping violation cache: analysis inputs unavailable")
+        log_publication_skip(analyzer.logger, timing, PublicationSkip.INPUTS_UNAVAILABLE, "analysis inputs unavailable")
         return False
     try:
-        after = _recapture_inputs(analyzer, analysis)
+        after = _recapture_inputs(analyzer, analysis, timing)
         if after is None or not _matches_finalized_inputs(before, after, analyzer):
-            analyzer.logger.info("Skipping violation cache: analysis inputs changed or became unavailable")
+            reason = PublicationSkip.INPUTS_UNAVAILABLE if after is None else PublicationSkip.INPUTS_CHANGED
+            log_publication_skip(analyzer.logger, timing, reason, "analysis inputs changed or became unavailable")
             return False
         results = CachedResults(analyzer.get_violations(), analyzer.get_analyzed_file_paths())
         cache.save_analysis(after, results, query, _result_sizes(analyzer))
     except (OSError, RuntimeError, sqlite3.Error, ValueError) as error:
-        analyzer.logger.info(f"Skipping violation cache: {error}")
+        log_publication_skip(analyzer.logger, timing, PublicationSkip.PUBLICATION_FAILED, str(error))
         return False
     return True
+
+
+def log_publication_skip(
+    logger: Logger, timing: CacheStageTiming | None, reason: PublicationSkip, message: str,
+) -> None:
+    """Keep the original diagnostic alongside the bounded timing record."""
+    if timing is not None:
+        timing.skip_publication(reason)
+    logger.info(f"Skipping violation cache: {message}")
 
 
 def _result_sizes(analyzer: "CodeAnalyzer") -> AnalysisResultSizes:
@@ -92,12 +120,18 @@ def _result_sizes(analyzer: "CodeAnalyzer") -> AnalysisResultSizes:
     return AnalysisResultSizes(scoped_max, full_only_max, scope_sensitive)
 
 
-def _recapture_inputs(analyzer: "CodeAnalyzer", analysis: "AnalyzerConfig") -> CacheInputs | None:
+def _recapture_inputs(
+    analyzer: "CodeAnalyzer", analysis: "AnalyzerConfig", timing: CacheStageTiming | None,
+) -> CacheInputs | None:
     # Rediscovery catches additions and removals while tools were running.
     discovery = FileDiscovery(
         analyzer.languages, str(analyzer.base_path), discovery_exclude_patterns(analyzer.config, analyzer.languages),
     )
-    return capture_analysis_inputs(analyzer.config, replace(analysis, discovered_files=discovery.discover()))
+    with cache_stage(timing, CachePhase.POST_RUN_DISCOVERY):
+        files = discovery.discover()
+    return capture_analysis_inputs(
+        analyzer.config, replace(analysis, discovered_files=files), timing=timing, phase=CachePhase.POST_RUN_INPUT_CAPTURE,
+    )
 
 
 def _matches_finalized_inputs(before: CacheInputs, after: CacheInputs, analyzer: "CodeAnalyzer") -> bool:

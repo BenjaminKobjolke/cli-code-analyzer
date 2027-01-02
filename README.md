@@ -317,6 +317,32 @@ python main.py --language python --path ./src --output ./reports --build-cache
 
 Cache hits generate the standard report from saved findings. Tool-specific artifacts require a fresh execution. If you edit dependency sources outside the discovered source set or update an external tool outside the SDK checks, use a new output directory to force a fresh run.
 
+### Cache stage timings
+
+Cache-enabled text runs emit a start and completion record for each cache stage they reach, including changed-file runs at `--verbosity minimal`, full runs, and explicit cache builds. Completion records report elapsed seconds. A miss that publishes results can show these lines:
+
+```text
+Cache timing: initial-discovery done outcome=available elapsed=0.210s
+Cache timing: initial-input-capture done outcome=available elapsed=4.520s
+Cache timing: lookup done outcome=miss elapsed=0.018s
+Cache timing: post-run-discovery done outcome=available elapsed=0.188s lookup=miss
+Cache timing: post-run-input-capture done outcome=available elapsed=4.395s lookup=miss
+Cache timing: sqlite-save done outcome=saved elapsed=0.074s lookup=miss
+```
+
+On a hit, the cache stages end with lookup and the saved findings are replayed:
+
+```text
+Cache timing: lookup done outcome=hit elapsed=0.062s
+```
+
+- Discovery measures the source walk and exclusion filtering. In changed-file runs, the Git queries precede discovery. The existing fresh-analysis selection summary measures matching the returned Git paths to candidates.
+- Input capture reads the complete validity inputs, including discovered source contents and production analyzer code, plus the active baseline and applicable Flutter configuration and SDK inputs.
+- Lookup measures the cache validity and scope checks and, on a hit, the SQLite snapshot read. Following fresh analysis, rediscovery and input recapture are measured separately before the finalized-baseline comparison.
+- SQLite save starts with connection setup and ends after the write transaction commits and the connection closes. A stage that raises reports `failed`. A `publication skipped` record identifies failed tools, unavailable or changed inputs, or an exception during publication. The SQLite stage appears only when a write is attempted.
+
+Single-file and JSON requests suppress these timings. Their existing stderr cache-hit marker remains visible. Tickets Watcher retains excerpts around the longest stdout waits, so a saved trace can contain only some records. The new measurements apply to future runs. The archived #22233 traces show wider gaps, so the time attributable to each cache stage in those runs remains unknown.
+
 ## Examples
 
 ### Multi-Language Analysis

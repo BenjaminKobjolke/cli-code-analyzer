@@ -31,6 +31,7 @@ CACHE_NAME = "_violations_cache.db"
 HIT_MARKER = "Using cached results (no fresh analysis)"
 MANIFEST = "name: example\ndependencies:\n  flutter:\n    sdk: flutter\n"
 CHANGED_DART = "lib/changed file.dart"
+CHANGED_PYTHON = "changed.py"
 CLEAN_DART = "lib/nested/clean.dart"
 CHANGED = ("--only-changed",)
 LONG_AGE = ("--cache-max-age", "720")
@@ -65,6 +66,41 @@ def git_checkout(tmp_path: Path) -> GitCheckout:
     checkout.run("config", "user.email", "analyzer-test@example.com")
     checkout.run("config", "user.name", "Analyzer Test")
     return checkout
+
+
+@dataclass(frozen=True)
+class PythonCacheProject:
+    """Source and output paths for Python CLI cache trials."""
+
+    root: Path
+    rules: Path
+    output: Path
+
+    @property
+    def args(self) -> list[str]:
+        return [
+            "--language", "python", "--path", str(self.root), "--verbosity", "minimal",
+            "--output", str(self.output), "--rules", str(self.rules),
+        ]
+
+    def thresholds(self, warning: int, error: int) -> None:
+        self.rules.write_text(json.dumps({
+            "max_lines_per_file": {"enabled": True, "warning": warning, "error": error},
+        }), encoding="utf-8")
+
+
+@pytest.fixture
+def python_cache_project(
+    git_checkout: GitCheckout, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> PythonCacheProject:
+    source = write_fixture(git_checkout.root / CHANGED_PYTHON, "value = 1\n")
+    git_checkout.run("add", CHANGED_PYTHON)
+    git_checkout.run("commit", "-qm", "base")
+    source.write_text("value = 2\nother = 3\n", encoding="utf-8")
+    monkeypatch.delenv(CHANGED_SINCE_ENV, raising=False)
+    project = PythonCacheProject(git_checkout.root, tmp_path / "rules.json", tmp_path / "reports")
+    project.thresholds(warning=2, error=5)
+    return project
 
 
 @dataclass(frozen=True)

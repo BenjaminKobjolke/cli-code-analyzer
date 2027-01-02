@@ -8,8 +8,19 @@ from pathlib import Path
 
 from analyzer import AnalyzerConfig, ChangedAnalysisTimings, CodeAnalyzer
 from analyzer_support import discovery_exclude_patterns
+from cache_stage_timing import (
+    CacheOutcome,
+    CachePhase,
+    CacheStageTiming,
+    PublicationSkip,
+    cache_stage,
+)
 from changed_file_selection import select_changed_files
-from cli_analysis_cache import capture_analysis_inputs, publish_analysis_cache
+from cli_analysis_cache import (
+    capture_analysis_inputs,
+    log_publication_skip,
+    publish_analysis_cache,
+)
 from cli_support import clean_report_files, resolve_reporter_log_level
 from config import Config
 from exception_baseline import filter_violations_by_files
@@ -29,7 +40,8 @@ def run_analysis(
     args: Namespace, languages: list[str], logger: Logger, only_analyzers: set[str] | None,
 ) -> None:
     config = Config(args.rules, logger)
-    analysis = _analysis_config(args, languages, logger, only_analyzers, config)
+    timing = CacheStageTiming(logger) if args.output and only_analyzers is None else None
+    analysis = _analysis_config(args, languages, logger, only_analyzers, config, timing)
     reporter = ReportConfig(
         violations=[],
         file_count=0,
@@ -44,7 +56,7 @@ def run_analysis(
     )
 
     try:
-        _run_analysis(args, analysis, config, reporter, logger)
+        _run_analysis(args, analysis, config, reporter, logger, timing)
     except ValueError as error:
         logger.error(f"Error: {error}")
         sys.exit(1)
@@ -55,6 +67,7 @@ def run_analysis(
 
 def _analysis_config(
     args: Namespace, languages: list[str], logger: Logger, only_analyzers: set[str] | None, config: Config,
+    timing: CacheStageTiming | None,
 ) -> AnalyzerConfig:
     base = Path(args.path).resolve()
     discovery = FileDiscovery(languages, str(base), discovery_exclude_patterns(config, languages))
@@ -71,7 +84,7 @@ def _analysis_config(
         filter_files = {relative}
         filter_mode = "file"
     elif args.only_changed:
-        selection = select_changed_files(args.path, languages, discovery)
+        selection = select_changed_files(args.path, languages, discovery, timing)
         filter_files = selection.filter_files
         filter_mode = "only_changed"
         files = selection.discovered_files
@@ -86,7 +99,7 @@ def _analysis_config(
         clean_report_files(output)
         if files is None and only_analyzers is None:
             # Defer discovery failures to fresh analysis so it can report the error.
-            with suppress(OSError, ValueError):
+            with suppress(OSError, ValueError), cache_stage(timing, CachePhase.INITIAL_DISCOVERY):
                 files = discovery.discover()
 
     return AnalyzerConfig(
@@ -116,14 +129,17 @@ def _max_errors(args: Namespace, config: Config, filter_files: set[str] | None) 
 
 def _run_analysis(
     args: Namespace, analysis: AnalyzerConfig, config: Config, report: ReportConfig, logger: Logger,
+    timing: CacheStageTiming | None,
 ) -> None:
     cache = None
     inputs = None
     query = CacheQuery(analysis.filter_files, analysis.filter_mode, analysis.max_errors)
     if analysis.output_folder is not None and analysis.only_analyzers is None:
-        cache = ViolationCache(analysis.output_folder / '_violations_cache.db', logger)
-        inputs = capture_analysis_inputs(config, analysis)
-        cached = cache.load_analysis(inputs, args.cache_max_age, query)
+        cache = ViolationCache(analysis.output_folder / '_violations_cache.db', logger, timing=timing)
+        inputs = capture_analysis_inputs(config, analysis, timing=timing)
+        with cache_stage(timing, CachePhase.LOOKUP) as lookup:
+            cached = cache.load_analysis(inputs, args.cache_max_age, query)
+            lookup.outcome = CacheOutcome.MISS if cached is None else CacheOutcome.HIT
         if cached is not None:
             _report_cache_hit(cached, query.files, args, report, logger)
 
@@ -138,9 +154,9 @@ def _run_analysis(
     stored = False
     if cache is not None:
         if failures:
-            logger.info(f"Skipping violation cache: {len(failures)} tool(s) failed")
+            log_publication_skip(logger, timing, PublicationSkip.FAILED_TOOLS, f"{len(failures)} tool(s) failed")
         else:
-            stored = publish_analysis_cache(cache, inputs, analyzer, analysis, query)
+            stored = publish_analysis_cache(cache, inputs, analyzer, analysis, query, timing=timing)
 
     if args.build_cache and not failures:
         if stored:

@@ -6,6 +6,7 @@ from pathlib import Path
 from time import perf_counter
 
 import git_changes
+from cache_stage_timing import CachePhase, CacheStageTiming, cache_stage
 from file_discovery import FileDiscovery
 from path_utils import to_relative_posix
 
@@ -24,6 +25,7 @@ def select_changed_files(
     path: str,
     languages: list[str],
     discovery: FileDiscovery,
+    timing: CacheStageTiming | None = None,
 ) -> ChangedFileSelection:
     """Discover language candidates and select the ones changed in Git."""
     base_path_resolved = Path(path).resolve()
@@ -45,9 +47,10 @@ def select_changed_files(
         sys.exit(1)
 
     # Reuse FileDiscovery for extension + exclusion filtering.
-    discovery_started = perf_counter()
-    discovered_files = discovery.discover()
-    candidate_discovery_seconds = perf_counter() - discovery_started
+    with cache_stage(timing, CachePhase.INITIAL_DISCOVERY):
+        discovery_started = perf_counter()
+        discovered_files = discovery.discover()
+        candidate_discovery_seconds = perf_counter() - discovery_started
 
     matching_started = perf_counter()
     discovered_set = {candidate.resolve() for candidate in discovered_files}

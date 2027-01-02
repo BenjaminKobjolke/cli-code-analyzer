@@ -7,6 +7,7 @@ from pathlib import Path
 
 from analyzer_fingerprint import compute_analyzer_hash
 from cache_inputs import CacheInputs, capture_source_inputs, hash_file
+from cache_stage_timing import CacheOutcome, CachePhase, CacheStageTiming, cache_stage
 from exception_baseline import filter_violations_by_files
 from logger import Logger
 from models import Violation
@@ -25,9 +26,12 @@ CACHE_HIT_MESSAGE = "Using cached results (no fresh analysis)"
 class ViolationCache:
     """Read/write violation cache backed by SQLite."""
 
-    def __init__(self, db_path: Path, logger: Logger | None = None):
+    def __init__(
+        self, db_path: Path, logger: Logger | None = None, *, timing: CacheStageTiming | None = None,
+    ) -> None:
         self.db_path = db_path
         self.logger = logger or Logger()
+        self._timing = timing
 
     def _connect(self, *, read_only: bool = False) -> sqlite3.Connection:
         if read_only:
@@ -129,11 +133,16 @@ class ViolationCache:
         self._save(metadata, CachedResults(violations, file_paths or []))
 
     def _save(self, metadata: CacheMetadata, results: CachedResults) -> None:
-        with closing(self._connect()) as connection, connection:
+        metadata = metadata.with_row_counts(len(results.violations), len(results.file_paths))
+        with (
+            cache_stage(self._timing, CachePhase.SQLITE_SAVE, CacheOutcome.SAVED),
+            closing(self._connect()) as connection,
+            connection,
+        ):
             # SQLite otherwise runs DDL outside the implicit transaction started by inserts.
             connection.execute("BEGIN IMMEDIATE")
             self._create_tables(connection)
-            metadata.with_row_counts(len(results.violations), len(results.file_paths)).write(connection)
+            metadata.write(connection)
             connection.executemany(
                 f"INSERT INTO violations ({VIOLATION_COLUMNS}) VALUES ({VIOLATION_PLACEHOLDERS})",
                 (violation_values(violation) for violation in results.violations),

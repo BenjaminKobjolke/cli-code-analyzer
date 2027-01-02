@@ -189,7 +189,10 @@ def test_external_baseline_edit_is_not_published_as_a_legitimate_update(
     updated = json.dumps({"version": 1, "entries": [{**entry, "value": 12}]})
     project.on_flutter_analyze = lambda: write_fixture(project.baseline, updated)
 
-    project.assert_fresh(*CHANGED)
+    run = project.run(*CHANGED, "--format", "text")
+    assert run.exit_code == 0 and not run.hit and run.commands
+    assert "Cache timing: publication skipped reason=inputs-changed lookup=miss" in run.stdout
+    assert "Cache timing: sqlite-save" not in run.stdout
     assert project.baseline.read_text(encoding="utf-8") == updated
     assert not (project.output / CACHE_NAME).exists()
 
@@ -202,12 +205,15 @@ def test_build_cache_reports_success_after_storage_only(flutter_cache_project: F
 
     skipped = project.run("--build-cache", "--format", "text")
     assert skipped.exit_code == 0 and skipped.commands
+    assert "Cache timing: publication skipped reason=inputs-unavailable lookup=miss" in skipped.stdout
+    assert "Cache timing: sqlite-save" not in skipped.stdout
     assert "Cache built successfully" not in skipped.stdout
     assert not (project.output / CACHE_NAME).exists()
 
     write_fixture(package_config, valid_map)
     stored = project.run("--build-cache", "--format", "text")
     assert stored.exit_code == 0 and stored.commands
+    assert "Cache timing: sqlite-save done outcome=saved elapsed=" in stored.stdout
     assert "Cache built successfully" in stored.stdout
     assert (project.output / CACHE_NAME).exists()
 
@@ -225,6 +231,9 @@ def test_failed_cache_write_preserves_previous_population(flutter_cache_project:
     project.monkeypatch.setattr(CacheMetadata, "write", fail_write)
     build = project.run(*CHANGED, "--build-cache", "--format", "text", *LONG_AGE, output=output)
     assert build.exit_code == 0 and not build.hit and build.commands
+    assert "Cache timing: sqlite-save done outcome=failed elapsed=" in build.stdout
+    assert "Cache timing: publication skipped reason=publication-failed lookup=miss" in build.stdout
+    assert "outcome=saved" not in build.stdout
     assert "Skipping violation cache: simulated write failure" in build.stdout
     assert "Cache built successfully" not in build.stdout
     assert cache.read_bytes() == before
@@ -274,11 +283,16 @@ def test_failed_flutter_analysis_is_never_reused(
         project.on_flutter_analyze = timeout
     args = (*CHANGED, "--build-cache") if build else CHANGED
 
-    for _ in range(2):
-        run = project.run(*args, *LONG_AGE, output=output)
-        assert run.exit_code == 1 and not run.hit and run.commands
-        assert not run.report["violations"]
-        failure = run.report["failures"][0]
-        assert failure["rule_name"] == "flutter_analyze"
-        assert ("flutter crashed" if fault == "crash" else "timed out") in failure["message"]
-        assert (cache.read_bytes() if cache.exists() else None) == prior
+    text = project.run(*args, *LONG_AGE, "--format", "text", output=output)
+    assert text.exit_code == 1 and not text.hit and text.commands
+    assert "Cache timing: publication skipped reason=failed-tools lookup=miss" in text.stdout
+    assert "Cache timing: post-run-" not in text.stdout and "Cache timing: sqlite-save" not in text.stdout
+    assert (cache.read_bytes() if cache.exists() else None) == prior
+
+    run = project.run(*args, *LONG_AGE, output=output)
+    assert run.exit_code == 1 and not run.hit and run.commands
+    assert not run.report["violations"]
+    failure = run.report["failures"][0]
+    assert failure["rule_name"] == "flutter_analyze"
+    assert ("flutter crashed" if fault == "crash" else "timed out") in failure["message"]
+    assert (cache.read_bytes() if cache.exists() else None) == prior
