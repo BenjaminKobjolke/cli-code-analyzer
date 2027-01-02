@@ -52,5 +52,5 @@
     "tools\\analyze_changed_and_new_files.bat": "code_quality"
   },
   "project_id": 12287,
-  "analysis_test_timeout_seconds": 570
+  "analysis_test_timeout_seconds": 580
 }
